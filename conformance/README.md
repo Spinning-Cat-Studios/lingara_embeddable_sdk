@@ -170,6 +170,7 @@ compares bytes with no trimming):
 | `canonical-strings.json` | `strings`: `{input, canonical}` pairs over every escape class, CJK, an astral emoji, a combining sequence; `keys`: objects whose keys sort differently by UTF-16 unit than by UTF-8 byte | every writer (`keys`: those that meet `x-` members) |
 | `canonical-numbers.json` | `builder` and `full` lists of `{input, canonical}`, each `input` the number's text | `builder`: every writer; `full`: the Rust writer |
 | `level-labels.json` | CEFR (1–6), JLPT (`N5` 1 … `N1` 5) and `native` (9) | every kit's level helpers |
+| `floor-turns.json` | `steps`: `join` / `leave` / `turn` from an empty floor; a `turn` gives each seat's table bid, the `claims`, the expected `speaker` (or `null`) and its addressee, and some steps the `floor` after (ADR 2.12.26k) | the Rust crate (`lingara-dialogue-ir`'s `floor`) |
 
 `canonical-strings.json` and `canonical-numbers.json` are shared fixtures:
 **Backend** (its dialogue export, ADR 28.10.26h) vendors them, so its writer

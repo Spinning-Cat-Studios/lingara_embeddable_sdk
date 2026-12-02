@@ -102,6 +102,9 @@ fn v2_pairs() -> Vec<(String, u64)> {
         ("/properties/endings/maxItems".to_owned(), n(MAX_ENDINGS)),
         ("/properties/endings/minItems".to_owned(), 1),
         (format!("{d}/ending/properties/label/maxLength"), n(MAX_TITLE_CHARS)),
+        // 6.11.26b AC6: a checkpoint's label has an ending label's bound.
+        (format!("{d}/checkpoint/properties/label/maxLength"), n(MAX_TITLE_CHARS)),
+        (format!("{d}/checkpoint/properties/label/minLength"), 1),
         (p("disclosable/maxItems"), n(MAX_DISCLOSABLE)),
         (p("topics/maxItems"), n(MAX_TOPICS)),
         (p("topics/minItems"), 1),
@@ -126,6 +129,7 @@ fn v2_pairs() -> Vec<(String, u64)> {
 }
 
 // 3.11.26g AC12: the v2 bounds, v1's bounds where v2 keeps them, and the byte cap.
+// 6.11.26b AC6: among them the checkpoint label's, through `v2_pairs`.
 #[test]
 fn v2_limits_match_the_schema() {
     let schema: Value = serde_json::from_str(&dialogue_file("dialogue.v2.schema.json")).unwrap();

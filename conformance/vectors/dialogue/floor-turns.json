@@ -1,0 +1,82 @@
+{
+  "_note": "ADR 2.12.26k AC9: one conversation's floor, replayed from Floor::default(). A `join` seats `seat` (its joined and last_spoke are the floor's to set); a `leave` unseats `id`. A `turn` computes every seat's bid in seat order (`bids` is the table's, before claims), replaces each id in `claims` with Bid::claim(), arbitrates, and when `speaker` is not null records Utterance { speaker, addressed }. `floor`, when present, is the floor after the step.",
+  "steps": [
+    {"op": "join", "seat": {"id": "player", "role": "player", "initiative": 0, "last_spoke": null, "joined": 0}},
+    {"op": "join", "seat": {"id": "ma_ren", "role": "npc", "initiative": 80, "last_spoke": null, "joined": 0}},
+    {"op": "join", "seat": {"id": "lao_li", "role": "npc", "initiative": 20, "last_spoke": null, "joined": 0}},
+    {"op": "join", "seat": {"id": "xiao_mei", "role": "npc", "initiative": 50, "last_spoke": null, "joined": 0}},
+    {
+      "op": "turn",
+      "claims": [],
+      "bids": {"player": 0, "ma_ren": 41, "lao_li": 11, "xiao_mei": 26},
+      "speaker": "ma_ren",
+      "addressed": "lao_li"
+    },
+    {
+      "op": "turn",
+      "claims": [],
+      "bids": {"player": 0, "ma_ren": 0, "lao_li": 99, "xiao_mei": 36},
+      "speaker": "lao_li",
+      "addressed": null
+    },
+    {
+      "op": "turn",
+      "claims": [],
+      "bids": {"player": 0, "ma_ren": 51, "lao_li": 0, "xiao_mei": 46},
+      "speaker": "ma_ren",
+      "addressed": "player",
+      "floor": {
+        "seats": [
+          {"id": "player", "role": "player", "initiative": 0, "last_spoke": null, "joined": 0},
+          {"id": "ma_ren", "role": "npc", "initiative": 80, "last_spoke": 2, "joined": 0},
+          {"id": "lao_li", "role": "npc", "initiative": 20, "last_spoke": 1, "joined": 0},
+          {"id": "xiao_mei", "role": "npc", "initiative": 50, "last_spoke": null, "joined": 0}
+        ],
+        "turn": 3,
+        "last": "ma_ren",
+        "addressed": "player"
+      }
+    },
+    {
+      "op": "turn",
+      "claims": ["player"],
+      "bids": {"player": 0, "ma_ren": 0, "lao_li": 21, "xiao_mei": 56},
+      "speaker": "player",
+      "addressed": "xiao_mei"
+    },
+    {"op": "leave", "id": "lao_li"},
+    {
+      "op": "turn",
+      "claims": [],
+      "bids": {"player": 0, "ma_ren": 51, "xiao_mei": 99},
+      "speaker": "xiao_mei",
+      "addressed": null
+    },
+    {"op": "join", "seat": {"id": "old_wu", "role": "npc", "initiative": 0, "last_spoke": 3, "joined": 0}},
+    {
+      "op": "turn",
+      "claims": [],
+      "bids": {"player": 0, "ma_ren": 61, "xiao_mei": 0, "old_wu": 1},
+      "speaker": "ma_ren",
+      "addressed": null
+    },
+    {"op": "leave", "id": "xiao_mei"},
+    {"op": "leave", "id": "old_wu"},
+    {
+      "op": "turn",
+      "claims": [],
+      "bids": {"player": 0, "ma_ren": 0},
+      "speaker": null,
+      "addressed": null,
+      "floor": {
+        "seats": [
+          {"id": "player", "role": "player", "initiative": 0, "last_spoke": 3, "joined": 0},
+          {"id": "ma_ren", "role": "npc", "initiative": 80, "last_spoke": 5, "joined": 0}
+        ],
+        "turn": 6,
+        "last": "ma_ren",
+        "addressed": null
+      }
+    }
+  ]
+}

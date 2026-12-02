@@ -4,10 +4,10 @@ name: CI
 # shipped make files define, checks out no submodule, and reads no secret
 # (ADR 1.10.26x D7). Each kit adds its own job when it lands.
 
+# Run by hand only (Actions, or `gh workflow run ci.yml`): the automatic runs
+# are release.yml's, on a version tag.
 on:
-  push:
-    branches: [main]
-  pull_request:
+  workflow_dispatch:
 
 env:
   CARGO_TERM_COLOR: always

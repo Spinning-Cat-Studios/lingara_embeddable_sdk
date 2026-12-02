@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://getlingara.com/schemas/dialogue.v2.schema.json",
   "title": "dialogue.v2",
-  "description": "A Lingara dialogue of either kind (Backend ADR 3.11.26h, embed ADR 3.11.26g). A static document is a dialogue.v1 graph plus named `endings`, an NPC's `disposition` (its steering stance) and a checkpoint's `steer_to`; a procedural document replaces `start` and `checkpoints` with `procedural`, the box a planner fills at run time. `endings` (1 to 8) is required in either kind, and ending ids, checkpoint ids and `abandoned` are one namespace; an edge's `to` names a checkpoint, a declared ending or `abandoned`. v1's bounds govern every member they already bound. A document v1 can say (static, endings only `success` and `failure` without labels, no `disposition`, no `steer_to`) is written and stored as dialogue.v1. Keys beginning `x-` are ignored by every runtime; the byte cap (`x-maxBytes`) counts the canonical form, `x-` keys included. Rules this schema cannot say (unique ids, targets, declared facts, predicates that parse, `steer_to` naming an edge with `when`, a topic's `discloses` within `disclosable`, the atom set, no cycle made only of edges without `when`, one visible line per text field) are enforced on save and on load.",
+  "description": "A Lingara dialogue of either kind (Backend ADR 3.11.26h, embed ADR 3.11.26g). A static document is a dialogue.v1 graph plus named `endings`, an NPC's `disposition` (its steering stance) and a checkpoint's `steer_to`; a procedural document replaces `start` and `checkpoints` with `procedural`, the box a planner fills at run time. `endings` (1 to 8) is required in either kind, and ending ids, checkpoint ids and `abandoned` are one namespace; an edge's `to` names a checkpoint, a declared ending or `abandoned`. v1's bounds govern every member they already bound. A document v1 can say (static, endings only `success` and `failure` without labels, no `disposition`, no `steer_to`, no checkpoint `label`) is written and stored as dialogue.v1. Keys beginning `x-` are ignored by every runtime; the byte cap (`x-maxBytes`) counts the canonical form, `x-` keys included. Rules this schema cannot say (unique ids, targets, declared facts, predicates that parse, `steer_to` naming an edge with `when`, a topic's `discloses` within `disclosable`, the atom set, no cycle made only of edges without `when`, one visible line per text field) are enforced on save and on load.",
   "type": "object",
   "required": [
     "schema",
@@ -361,6 +361,11 @@
         },
         "steer_to": {
           "$ref": "#/$defs/steer_to"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
         }
       }
     },

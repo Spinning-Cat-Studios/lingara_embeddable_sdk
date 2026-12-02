@@ -6,6 +6,7 @@
 pub mod build;
 pub mod canonical;
 mod document;
+pub mod floor;
 pub mod ir;
 mod levels;
 pub mod limits;

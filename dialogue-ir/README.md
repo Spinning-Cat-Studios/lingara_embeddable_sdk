@@ -77,6 +77,26 @@ back as `dialogue.v1`, byte for byte (`version::write_schema` is the rule).
 `from_json` and `load` answer a static graph and refuse a procedural document
 by name; `load_document` reads either kind.
 
+## The floor: who speaks next
+
+`floor` decides turn-taking when a conversation has more than two members.
+It counts lines, not seconds, and never reads text: who was addressed is the
+caller's input.
+
+- Each member's view (`view_for`) gives a `bid`: a player seat bids 0 (the
+  caller substitutes `Bid::claim()`, 100, while the player is typing); the
+  member who spoke last bids 0 while anyone else is seated; an addressed NPC
+  bids 99; any other NPC bids `min(95, 1 + initiative / 2 + 10 × lines silent)`.
+- `arbitrate` picks one speaker or none: the highest urge, then the member
+  silent longest, then the earliest joiner, then the lower id.
+- `record` advances the floor after the line has finished; `join` and `leave`
+  change the table (at most `limits::MAX_SEATS`, 8). `Seat::npc` maps an NPC's
+  `disposition.initiative` onto 0..=100 once.
+
+Without addressing, every one of *n* NPCs speaks at least once in every
+*n* + 4 lines. Members who keep addressing each other can hold the floor; a
+caller that wants the bound limits how it addresses.
+
 ## Predicates
 
 ```rust

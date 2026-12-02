@@ -12,6 +12,14 @@ exclude = ["tools/scs-snapshot", "tools/code-health"]
 [profile.dev.package."*"]
 debug = false
 
+# Debug info packed into one `<bin>.dSYM` per link (ADR 8.11.26e §1), so rustc
+# deletes the `deps/*.rcgu.o` objects instead of leaving them as the debug info
+# for a binary's Mach-O debug map. tungsten-private ADR 8.8.26f Stage C
+# measured the cost and rejected `off`, which leaves the map naming deleted
+# objects. Do not "simplify" this to `off`.
+[profile.dev]
+split-debuginfo = "packed"
+
 # The native libraries `make ffi-dist` ships (ADR 1.10.26aa D1). Named, so
 # core/ and bevy/ builds never pay for fat LTO; here, because Cargo ignores a
 # profile in a workspace member. Unwinding stays on: every FFI entry point

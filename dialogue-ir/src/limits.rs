@@ -93,6 +93,10 @@ pub const MIN_STALL_TURNS: u8 = 2;
 /// `termination.stall.turns`, upper bound.
 pub const MAX_STALL_TURNS: u8 = 20;
 
+/// The most members one conversation's floor seats (ADR 2.12.26k), as
+/// [`MAX_NPCS`]. The crate's own bound, not the schema's.
+pub const MAX_SEATS: usize = 8;
+
 /// The deepest parenthesis nesting a predicate may hold. This crate's own
 /// bound, not the schema's: no server ever evaluates a predicate.
 pub const PREDICATE_MAX_DEPTH: usize = 8;
