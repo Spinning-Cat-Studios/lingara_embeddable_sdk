@@ -47,20 +47,28 @@ static func contains(actual: Variant, wanted: Variant) -> bool:
 	if wanted == null:
 		return true
 	if typeof(wanted) == TYPE_DICTIONARY:
-		if typeof(actual) != TYPE_DICTIONARY:
-			return false
-		for key: Variant in wanted:
-			if wanted[key] != null and not (actual.has(key) and contains(actual[key], wanted[key])):
-				return false
-		return true
+		return _contains_object(actual, wanted)
 	if typeof(wanted) == TYPE_ARRAY:
-		if typeof(actual) != TYPE_ARRAY or actual.size() != wanted.size():
-			return false
-		for i in wanted.size():
-			if not contains(actual[i], wanted[i]):
-				return false
-		return true
+		return _contains_array(actual, wanted)
 	return typeof(actual) == typeof(wanted) and actual == wanted
+
+
+static func _contains_object(actual: Variant, wanted: Dictionary) -> bool:
+	if typeof(actual) != TYPE_DICTIONARY:
+		return false
+	for key: Variant in wanted:
+		if wanted[key] != null and not (actual.has(key) and contains(actual[key], wanted[key])):
+			return false
+	return true
+
+
+static func _contains_array(actual: Variant, wanted: Array) -> bool:
+	if typeof(actual) != TYPE_ARRAY or actual.size() != wanted.size():
+		return false
+	for i in wanted.size():
+		if not contains(actual[i], wanted[i]):
+			return false
+	return true
 
 
 ## JSON-equal after dropping nulls.

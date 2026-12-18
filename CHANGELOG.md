@@ -1,5 +1,43 @@
 # Changelog
 
+## v0.3.0-alpha.6 — 2026-12-18
+
+
+Generated from Lingara API 2026-11-current-crayfish (development) at spec backend@4192b74c530c31d917c48f3950359ec9af151f4b.
+
+### Added
+
+### Changed
+
+### Fixed
+
+- The `0.3.0-alpha.5` release CI failed on two lints and published nothing. This release carries the same changes, plus the two fixes below. Its notes are in `v0.3.0-alpha.5.md`.
+- `lingara-dialogue-ir`: the adaptive agenda now sorts with `sort_by_key(Reverse(score))`, which clippy's `unnecessary_sort_by` lint (Rust 1.98 and later) requires. It is still a stable sort, so ties keep their declaration order.
+- `godot/demo/tests/ek_match.gd`: `contains` hands its object and array branches to two helpers, so it passes gdlint 4.8's `max-returns` rule. Matching is unchanged.
+
+### Removed
+
+## v0.3.0-alpha.5 — 2026-12-18
+
+
+Generated from Lingara API 2026-11-current-crayfish (development) at spec backend@4192b74c530c31d917c48f3950359ec9af151f4b.
+
+### Added
+
+- `lingara-dialogue-ir`: a third dialogue kind, `adaptive`, read only as `dialogue.v3`. It is a procedural document with a top-level `adaptive` block of weighted drives and `adapt` bounds. `load_adaptive`, `adaptive_from_value` and `validate_adaptive` read, check and write it. `load_document` refuses it by name, and `Document` is unchanged.
+- `lingara-dialogue-ir`: the `adaptive` module holds `NpcModel`, `Observation`, `goal_crossed`, `turn_observations` and a pure integer `step`, which advances the model by one observation and reports the agenda's `Shift`. The new limits are `MAX_DRIVES`, `MAX_AGENDA`, `MAX_SHIFT_BUDGET` and `SCORE_SCALE`.
+- Conformance vectors `ferryman.adaptive.json`, `ferryman.adaptive.canonical.json`, `adaptive-steps.json` and `adaptive-crossings.json`.
+- `lingara-dialogue-ir`: static and procedural documents read as `dialogue.v3`, which adds an optional top-level `knowledge` member (`database`, `max_entries`, `order`) naming a `knowledge.v1` database. A writer emits `dialogue.v3` exactly when a document has the member (or is adaptive); every v1 and v2 document is written to the same bytes as before, and no rule word is added.
+- `knowledge.v1`: the schema of that database (`dialogue-ir/knowledge/knowledge.v1.sql`) and a committed template built from it. `lingara-dialogue-ir`'s pure `knowledge` module checks a file's tables (`check_tables`), skips and reports bad rows (`check_rows`) and fixes which entries a turn gets (`select`); the crate links no SQLite.
+- Builders: `knowledge(…)` on the Rust static and procedural builders (with `knowledge_order`), the C# `DialogueBuilder` and `ProceduralBuilder`, GDScript's `LingaraDialogue` and the Kotlin procedural DSL. Conformance vectors `gate-keeper.v3.canonical.json` and `ferryman.knowledge.canonical.json`.
+- The `knowledge` member is read by no kit in this release: a dialogue that sets it loads, and its NPCs behave as if it were absent, until the core's reader ships.
+
+### Changed
+
+### Fixed
+
+### Removed
+
 ## v0.3.0-alpha.4 — 2026-12-02
 
 

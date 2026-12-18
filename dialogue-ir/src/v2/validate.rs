@@ -3,12 +3,12 @@
 //! before its spec rules.
 
 use crate::disposition::{Drive, Stance};
-use crate::ir::{DialogueIr, SCHEMA_V2};
+use crate::ir::{DialogueIr, SCHEMA_V2, SCHEMA_V3};
 use crate::path::{index, member};
 use crate::procedural::{ProceduralDialogue, check_spec, shared_view};
 use crate::validate::{default_types, header_text, unique_header_ids};
 use crate::validate_bounds::size;
-use crate::{Document, IrError, Rule, Warning, WarningCode, validate_bounds};
+use crate::{Document, IrError, Rule, Warning, WarningCode, knowledge, validate_bounds};
 
 /// §3: `steer_to` names an edge of the same checkpoint that has a `when`.
 pub(crate) fn steer_targets(ir: &DialogueIr) -> Result<(), IrError> {
@@ -49,18 +49,29 @@ fn contradictions(ir: &DialogueIr) -> Vec<Warning> {
         .collect()
 }
 
-/// A procedural document: the shared rules (cast, facts, endings), then §4's
-/// spec rules, then the canonical size; its warnings are the shared ones.
+/// A procedural document: its schema (`dialogue.v2` or, ADR 18.12.26a §1,
+/// `dialogue.v3`), [`procedural_body`], then the canonical size.
 pub(crate) fn procedural(doc: &ProceduralDialogue) -> Result<Vec<Warning>, IrError> {
-    if doc.schema != SCHEMA_V2 {
-        return Err(IrError::new(Rule::KindMismatch, "schema", format!("a procedural dialogue is always \"{SCHEMA_V2}\"")));
+    if doc.schema != SCHEMA_V2 && doc.schema != SCHEMA_V3 {
+        let message = format!("a procedural dialogue is \"{SCHEMA_V2}\" or \"{SCHEMA_V3}\"");
+        return Err(IrError::new(Rule::KindMismatch, "schema", message));
     }
+    let warnings = procedural_body(doc)?;
+    size(Document::Procedural(doc.clone()).to_canonical_json().len())?;
+    Ok(warnings)
+}
+
+/// The rules between the schema and the size, shared with the adaptive kind
+/// (ADR 18.12.26b §3): the shared members (cast, facts, endings), then §4's
+/// spec rules; its warnings are the shared ones. The caller has checked the
+/// schema.
+pub(crate) fn procedural_body(doc: &ProceduralDialogue) -> Result<Vec<Warning>, IrError> {
     let view = shared_view(doc);
-    validate_bounds::header(&view)?;
+    validate_bounds::header_members(&view)?;
+    knowledge::check_reference(doc.knowledge.as_ref())?;
     unique_header_ids(&view)?;
     default_types(&doc.facts)?;
     check_spec(doc)?;
-    size(Document::Procedural(doc.clone()).to_canonical_json().len())?;
     let mut warnings = contradictions(&view);
     header_text(&view, &mut warnings);
     Ok(warnings)

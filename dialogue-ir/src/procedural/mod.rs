@@ -20,9 +20,13 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Number, Value};
 
 use crate::ir::{DialogueIr, Ending, FactDecl, NpcProfile, Pedagogy};
+use crate::knowledge::Knowledge;
 use crate::limits::ABANDONED;
 
 pub use atoms::{AtomShape, shape};
+// `adaptive::goal_crossed` builds a Practise beat's done-edge ids from these,
+// so it and `expand` cannot drift (ADR 18.12.26b §6).
+pub(crate) use atoms::{AGAIN, EXIT, OK};
 pub use expand::{expand, expand_with, seed};
 pub use fragment::{Beat, Exit, PlanFragment};
 pub(crate) use spec_rules::check as check_spec;
@@ -46,6 +50,9 @@ pub struct ProceduralDialogue {
     pub facts: Vec<FactDecl>,
     pub endings: Vec<Ending>,
     pub procedural: ProceduralSpec,
+    /// `dialogue.v3`: the database the NPCs know their facts from (ADR 18.12.26a §2).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub knowledge: Option<Knowledge>,
     /// Top-level `x-` members, kept as written and ignored.
     #[serde(flatten)]
     pub extensions: BTreeMap<String, Value>,
@@ -284,6 +291,7 @@ pub(crate) fn shared_view(doc: &ProceduralDialogue) -> DialogueIr {
         endings: doc.endings.clone(),
         start: String::new(),
         checkpoints: Vec::new(),
+        knowledge: doc.knowledge.clone(),
         extensions: BTreeMap::new(),
     }
 }

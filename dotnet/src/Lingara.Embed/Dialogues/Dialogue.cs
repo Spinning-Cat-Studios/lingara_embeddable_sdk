@@ -39,7 +39,11 @@ namespace Lingara.Embed.Dialogues
             Endings = b.DeclaredEndings();
             Start = b.Start;
             Checkpoints = b.Checkpoints.ToArray();
+            Knowledge = b.KnowledgeValue;
         }
+
+        /// <summary>The <c>knowledge.v1</c> database reference, or null (ADR 18.12.26a): set, the dialogue is <c>dialogue.v3</c>.</summary>
+        public DialogueKnowledge? Knowledge { get; }
 
         public string Id { get; }
 
@@ -60,6 +64,33 @@ namespace Lingara.Embed.Dialogues
 
         /// <summary>JCS over the normal form: no whitespace, no trailing newline (D2).</summary>
         public string ToCanonicalJson() => CanonicalJson.Write(CanonicalJson.Tree(this));
+    }
+
+    /// <summary>Which keys a turn fills first when more have an entry than <c>max_entries</c> (ADR 18.12.26a §7).</summary>
+    public enum KnowledgeOrder
+    {
+        /// <summary>By the chosen entry's rank, ties in <c>may_disclose</c> order.</summary>
+        Rank,
+
+        /// <summary>In <c>may_disclose</c> order.</summary>
+        Disclose,
+    }
+
+    /// <summary>The top-level <c>knowledge</c> member (ADR 18.12.26a §2): a file name, never a path.</summary>
+    public sealed class DialogueKnowledge
+    {
+        internal DialogueKnowledge(string database, int maxEntries, KnowledgeOrder order)
+        {
+            Database = database;
+            MaxEntries = maxEntries;
+            Order = order;
+        }
+
+        public string Database { get; }
+
+        public int MaxEntries { get; }
+
+        public KnowledgeOrder Order { get; }
     }
 
     /// <summary>A way the story can end (ADR 3.11.26g §11.1); <see cref="Label"/> is what a person reads.</summary>

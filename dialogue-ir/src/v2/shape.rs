@@ -4,6 +4,8 @@
 
 use serde_json::Value;
 
+use crate::ir::SCHEMA_V3;
+use crate::knowledge;
 use crate::procedural::walk_spec;
 use crate::shape::{CHECKPOINT, Member, NPC, array, facts, object, one_of, pedagogy, string};
 use crate::{IrError, Rule};
@@ -31,14 +33,45 @@ const PROCEDURAL_ROOT: &[Member] = &[
     Member("facts", false, facts),
     Member("procedural", true, walk_spec),
 ];
+/// `dialogue.v3` (ADR 18.12.26a §1): v2's tables plus `knowledge`, with
+/// `kind` checked by [`kind_v3`].
+const STATIC_V3: &[Member] = &[
+    Member("schema", true, string),
+    Member("kind", false, kind_v3),
+    Member("id", true, string),
+    Member("title", false, string),
+    Member("pedagogy", false, pedagogy),
+    Member("endings", true, endings),
+    Member("npcs", true, npcs),
+    Member("facts", false, facts),
+    Member("start", true, string),
+    Member("checkpoints", true, checkpoints),
+    Member("knowledge", false, knowledge::walk),
+];
+/// Also the adaptive root's base (ADR 18.12.26b §4 rule 1), with `kind`
+/// checked as `adaptive` there, so an adaptive document inherits `knowledge`.
+pub(crate) const PROCEDURAL_ROOT_V3: &[Member] = &[
+    Member("schema", true, string),
+    Member("kind", true, kind_v3),
+    Member("id", true, string),
+    Member("title", false, string),
+    Member("pedagogy", false, pedagogy),
+    Member("endings", true, endings),
+    Member("npcs", true, npcs),
+    Member("facts", false, facts),
+    Member("procedural", true, walk_spec),
+    Member("knowledge", false, knowledge::walk),
+];
 const ENDING: &[Member] = &[Member("id", true, string), Member("label", false, string)];
 const DISPOSITION: &[Member] = &[Member("suggestibility", true, number), Member("initiative", true, number)];
 
-/// Whether a v2 document is procedural, after its walk.
-pub(crate) fn walk(root: &Value) -> Result<bool, IrError> {
+/// Whether a v2 or v3 document (`version`, the schema it declares) is
+/// procedural, after its walk. The caller has refused an adaptive v3 one.
+pub(crate) fn walk(root: &Value, version: &str) -> Result<bool, IrError> {
     let map = root.as_object().ok_or_else(|| IrError::new(Rule::Bound, "", "must be an object"))?;
+    let v3 = version == SCHEMA_V3;
     if let Some(kind) = map.get("kind") {
-        self::kind(kind, "kind")?;
+        if v3 { kind_v3(kind, "kind") } else { self::kind(kind, "kind") }?;
     }
     let procedural = map.get("kind").and_then(Value::as_str) == Some("procedural");
     let foreign: &[&str] = if procedural { &["start", "checkpoints"] } else { &["procedural"] };
@@ -46,21 +79,32 @@ pub(crate) fn walk(root: &Value) -> Result<bool, IrError> {
         let kind = if procedural { "procedural" } else { "static" };
         return Err(IrError::new(Rule::KindMismatch, *name, format!("is not a member of a {kind} dialogue")));
     }
-    let table = if procedural { PROCEDURAL_ROOT } else { STATIC };
-    object(root, "", table, true).map_err(v2_words)?;
+    let table = match (procedural, v3) {
+        (true, true) => PROCEDURAL_ROOT_V3,
+        (true, false) => PROCEDURAL_ROOT,
+        (false, true) => STATIC_V3,
+        (false, false) => STATIC,
+    };
+    object(root, "", table, true).map_err(|err| v2_words(err, version))?;
     Ok(procedural)
 }
 
-/// The machinery's unknown-member message names v1; a v2 walk says v2.
-fn v2_words(mut err: IrError) -> IrError {
+/// The machinery's unknown-member message names v1; this walk names the
+/// version the document was read at.
+fn v2_words(mut err: IrError, version: &str) -> IrError {
     if err.rule == Rule::UnknownMember {
-        err.message = "is not a member of dialogue.v2".into();
+        err.message = format!("is not a member of {version}");
     }
     err
 }
 
 fn kind(value: &Value, path: &str) -> Result<(), IrError> {
     one_of(value, path, &["static", "procedural"])
+}
+
+/// v3's own `kind` check, apart from v2's so the adaptive kind widens only v3.
+fn kind_v3(value: &Value, path: &str) -> Result<(), IrError> {
+    one_of(value, path, &["static", "procedural", "adaptive"])
 }
 
 /// Any JSON number; its range is `validate`'s.

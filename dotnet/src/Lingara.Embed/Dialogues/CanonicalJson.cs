@@ -181,10 +181,12 @@ namespace Lingara.Embed.Dialogues
         /// The write rule, a copy of the crate's <c>version::write_schema</c> (ADR 3.11.26g §2) for what this
         /// builder can hold: <c>dialogue.v1</c> unless an NPC has a <c>disposition</c> (ADR 3.11.26j D8), or an
         /// ending is not <c>success</c> / <c>failure</c> or has a label. The builder writes no <c>steer_to</c>, so
-        /// that is the whole rule here; 3.11.26g AC20 and 3.11.26j AC31 pin its bytes to the Rust builder's.
+        /// that is the whole rule here; 3.11.26g AC20 and 3.11.26j AC31 pin its bytes to the Rust builder's. A
+        /// <c>knowledge</c> member comes first and makes it <c>dialogue.v3</c> (ADR 18.12.26a §1, AC12).
         /// </summary>
         public static string WriteSchema(Dialogue d) =>
-            d.Npcs.All(n => n.Disposition == null) && d.Endings.All(e => (e.Id == "success" || e.Id == "failure") && e.Label == null)
+            d.Knowledge != null ? "dialogue.v3"
+            : d.Npcs.All(n => n.Disposition == null) && d.Endings.All(e => (e.Id == "success" || e.Id == "failure") && e.Label == null)
                 ? "dialogue.v1" : "dialogue.v2";
 
         /// <summary>The dialogue in normal form (D2 rule 1): the always-written members, empty or not.</summary>
@@ -195,14 +197,23 @@ namespace Lingara.Embed.Dialogues
                 ("npcs", Arr(d.Npcs.Select(NpcTree))), ("facts", Arr(d.Facts.Select(FactTree))), ("start", Str(d.Start)),
                 ("checkpoints", Arr(d.Checkpoints.Select(CheckpointTree))));
             Opt(root, "title", d.Title);
-            if (schema == "dialogue.v2")
+            if (schema != "dialogue.v1")
             {
                 root.Members.Add(new KeyValuePair<string, JsonValue>("kind", Str("static")));
                 root.Members.Add(new KeyValuePair<string, JsonValue>("endings", Arr(d.Endings.Select(EndingTree))));
             }
 
+            if (d.Knowledge != null)
+            {
+                root.Members.Add(new KeyValuePair<string, JsonValue>("knowledge", KnowledgeTree(d.Knowledge)));
+            }
+
             return root;
         }
+
+        /// <summary>The <c>knowledge</c> member, its <c>order</c> always written (ADR 18.12.26a §2).</summary>
+        internal static JsonValue KnowledgeTree(DialogueKnowledge k) =>
+            Obj(("database", Str(k.Database)), ("max_entries", Num(k.MaxEntries)), ("order", Str(k.Order == KnowledgeOrder.Disclose ? "disclose" : "rank")));
 
         internal static JsonValue EndingTree(DialogueEnding ending)
         {

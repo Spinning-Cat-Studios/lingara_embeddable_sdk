@@ -3,7 +3,8 @@ extends RefCounted
 ## Writes a dialogue graph in GDScript (ADR 28.10.26g D1): NPCs, facts,
 ## endings and checkpoints in the order they are added. It writes
 ## `dialogue.v1`, or `dialogue.v2` once [method ending] declares an ending v1
-## cannot say (ADR 3.11.26g §11.5). Edge order matters: the core
+## cannot say (ADR 3.11.26g §11.5), or `dialogue.v3` once [method knowledge]
+## names a database (ADR 18.12.26a). Edge order matters: the core
 ## crosses the first open edge with no `when`, and the judge takes the first
 ## match. A predicate is the core's text ("trust >= 0.4"), never a Callable.
 ##
@@ -35,6 +36,7 @@ var _npcs: Array[Npc] = []
 var _facts: Array[Dictionary] = []
 var _endings: Array[Dictionary] = []
 var _checkpoints: Array[Checkpoint] = []
+var _knowledge := {}
 
 
 ## A member of the cast and its N1 language profile.
@@ -151,10 +153,23 @@ func declared_endings() -> Array[Dictionary]:
 	return v1
 
 
+## The knowledge.v1 database the NPCs know their facts from, and the most
+## facts it fills in one turn (ADR 18.12.26a): the dialogue is then
+## "dialogue.v3". `order` is "rank" or "disclose"; the core checks the name,
+## the range and the order at load.
+func knowledge(database: String, max_entries: int, order := "rank") -> LingaraDialogue:
+	_knowledge = {"database": database, "max_entries": max_entries, "order": order}
+	return self
+
+
 ## The write rule, a copy of the crate's `version::write_schema` (ADR
-## 3.11.26g §2) for what this builder holds: "dialogue.v1" unless an ending
-## is not success / failure or has a label. AC22 pins its bytes to Rust's.
+## 3.11.26g §2) for what this builder holds: "dialogue.v3" when knowledge()
+## is set (ADR 18.12.26a §1), else "dialogue.v1" unless an ending is not
+## success / failure or has a label. AC22 and 18.12.26a AC13 pin its bytes to
+## Rust's.
 func write_schema() -> String:
+	if not _knowledge.is_empty():
+		return "dialogue.v3"
 	for e: Dictionary in declared_endings():
 		if e.has("label") or not e.id in V1_ENDINGS:
 			return "dialogue.v2"
@@ -179,9 +194,11 @@ func to_dictionary() -> Dictionary:
 	}
 	if _title != "":
 		d["title"] = _title
-	if d.schema == "dialogue.v2":
+	if d.schema != "dialogue.v1":
 		d["kind"] = "static"
 		d["endings"] = declared_endings()
+	if not _knowledge.is_empty():
+		d["knowledge"] = _knowledge
 	return d
 
 

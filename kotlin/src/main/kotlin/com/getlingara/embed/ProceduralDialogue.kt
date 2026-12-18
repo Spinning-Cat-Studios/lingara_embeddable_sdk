@@ -3,7 +3,8 @@
 package com.getlingara.embed
 
 // The first Kotlin dialogue builder (ADR 3.11.26j D8): a procedural document,
-// always `dialogue.v2`, `kind: procedural`. Nobody writes its checkpoints:
+// `dialogue.v2`, or `dialogue.v3` with `knowledge` (ADR 18.12.26a),
+// `kind: procedural`. Nobody writes its checkpoints:
 // the DSL draws the box the planner fills. It writes plain JSON text, and
 // `canonicalJson()` hands that text to the core for the crate's canonical
 // form and its checks, so Java reaches the same bytes through it.
@@ -42,6 +43,7 @@ public class ProceduralDialogueBuilder internal constructor(
     private val atoms = mutableListOf<Pair<AtomKind, Double?>>()
     private var horizon: String? = null
     private var termination: String? = null
+    private var knowledge: String? = null
 
     public fun npc(
         id: String,
@@ -140,6 +142,18 @@ public class ProceduralDialogueBuilder internal constructor(
         termination = TerminationSpec(maxTurns, maxBeats).apply(block).json()
     }
 
+    /**
+     * The `knowledge.v1` database the NPCs know their facts from, and the most facts it fills in one turn
+     * (ADR 18.12.26a): the document is then `dialogue.v3`. The core checks the name and the range.
+     */
+    public fun knowledge(
+        database: String,
+        maxEntries: Int,
+        order: KnowledgeOrder = KnowledgeOrder.RANK,
+    ) {
+        knowledge = obj("database" to quote(database), "max_entries" to num(maxEntries), "order" to quote(order.name.lowercase()))
+    }
+
     internal fun json(): String {
         val atomList = atoms.map { (kind, prefer) -> obj("atom" to quote(kind.name.lowercase()), "prefer" to prefer?.let(::num)) }
         val spec =
@@ -153,8 +167,9 @@ public class ProceduralDialogueBuilder internal constructor(
                 "horizon" to horizon,
                 "termination" to termination,
             )
+        // The write rule's procedural half (ADR 18.12.26a §8): v3 with a knowledge member, else v2.
         return obj(
-            "schema" to quote("dialogue.v2"),
+            "schema" to quote(if (knowledge != null) "dialogue.v3" else "dialogue.v2"),
             "kind" to quote("procedural"),
             "id" to quote(id),
             "title" to title?.let(::quote),
@@ -163,6 +178,16 @@ public class ProceduralDialogueBuilder internal constructor(
             "facts" to arr(facts),
             "endings" to arr(endings),
             "procedural" to spec,
+            "knowledge" to knowledge,
         )
     }
+}
+
+/** Which keys a turn fills first when more have an entry than `max_entries` (ADR 18.12.26a §7). */
+public enum class KnowledgeOrder {
+    /** By the chosen entry's rank, ties in `may_disclose` order. */
+    RANK,
+
+    /** In `may_disclose` order. */
+    DISCLOSE,
 }

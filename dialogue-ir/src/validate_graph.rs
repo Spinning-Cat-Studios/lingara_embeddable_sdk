@@ -11,7 +11,7 @@
 
 use std::collections::{HashMap, HashSet, VecDeque};
 
-use crate::ir::{DialogueIr, SCHEMA_V2};
+use crate::ir::{DialogueIr, SCHEMA_V1};
 use crate::limits::ABANDONED;
 use crate::path::edge;
 
@@ -78,9 +78,10 @@ pub(crate) fn unreachable(ir: &DialogueIr) -> Vec<usize> {
 /// Whether no path from `start` reaches an ending (ADR 3.11.26g §11.1). In
 /// v2, `abandoned` does not count, because the runtime reaches it on close
 /// regardless; a v1 document keeps v1's rule, which counts it, so no saved v1
-/// document starts to warn for reaching only `abandoned`.
+/// document starts to warn for reaching only `abandoned`. A v3 static graph is
+/// v2's graph plus a member, so it takes v2's rule (ADR 18.12.26a §1).
 pub(crate) fn no_ending_reachable(ir: &DialogueIr) -> bool {
-    let counts_abandoned = ir.schema != SCHEMA_V2;
+    let counts_abandoned = ir.schema == SCHEMA_V1;
     let counts = |to: &str| ir.is_ending(to) && (counts_abandoned || to != ABANDONED);
     let unreached: HashSet<usize> = unreachable(ir).into_iter().collect();
     let reached = ir.checkpoints.iter().enumerate().filter(|(i, _)| !unreached.contains(i)).map(|(_, c)| c);

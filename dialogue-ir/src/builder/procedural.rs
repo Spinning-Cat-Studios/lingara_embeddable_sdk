@@ -1,5 +1,6 @@
 //! The Rust procedural builder (ADR 3.11.26j D8): a [`ProceduralDialogue`]
-//! in 3.11.26g's canonical form, always `dialogue.v2`. The cast, facts and
+//! in 3.11.26g's canonical form: `dialogue.v2`, or `dialogue.v3` once it
+//! names a `knowledge` database (ADR 18.12.26a, `knowledge.rs`). The cast, facts and
 //! endings are the static builder's own parts; what is new is the box the
 //! planner fills. Atoms are an enum, never free text. `build()` runs the
 //! crate's own validation, so a built document is one the core loads.
@@ -9,11 +10,11 @@ use std::collections::BTreeMap;
 use serde_json::Number;
 
 use crate::document::Document;
-use crate::ir::{Ending, FactDecl, Pedagogy, SCHEMA_V2};
+use crate::ir::{Ending, FactDecl, Pedagogy};
 use crate::path::{index, member};
 use crate::procedural::{AtomKind, AtomUse, Horizon, ProceduralDialogue, ProceduralSpec};
 use crate::validate::{Strictness, validate_with};
-use crate::IrError;
+use crate::{IrError, version};
 
 use super::procedural_ends::Termination;
 use super::procedural_parts::{Forbid, Goal, Topic};
@@ -21,7 +22,8 @@ use super::{Fact, FactDefault, Npc, builder_number};
 
 /// A procedural dialogue under construction.
 pub struct Procedural {
-    doc: ProceduralDialogue,
+    // `super::knowledge` sets the reference (ADR 18.12.26a).
+    pub(super) doc: ProceduralDialogue,
     defaults: Vec<Option<FactDefault>>,
 }
 
@@ -39,7 +41,7 @@ impl Procedural {
             termination: Termination::new(1, 1).into_spec(),
         };
         let doc = ProceduralDialogue {
-            schema: SCHEMA_V2.into(),
+            schema: String::new(),
             id: id.into(),
             title: None,
             pedagogy: Pedagogy::default(),
@@ -47,6 +49,7 @@ impl Procedural {
             facts: Vec::new(),
             endings: Vec::new(),
             procedural,
+            knowledge: None,
             extensions: BTreeMap::new(),
         };
         Procedural { doc, defaults: Vec::new() }
@@ -133,6 +136,7 @@ impl Procedural {
         for (i, (fact, default)) in doc.facts.iter_mut().zip(self.defaults).enumerate() {
             fact.default = default.map(|d| d.into_value(&member(&index("facts", i), "default"))).transpose()?;
         }
+        doc.schema = version::procedural_schema(&doc).into();
         validate_with(&Document::Procedural(doc.clone()), Strictness::Load)?;
         Ok(doc)
     }

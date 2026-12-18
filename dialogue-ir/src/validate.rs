@@ -12,7 +12,7 @@ use crate::predicate::check_with_rules;
 use crate::text::one_line;
 use crate::validate_bounds::size;
 use crate::validate_graph::{no_ending_reachable, unreachable, when_less_cycle};
-use crate::{Document, IrError, Rule, Warning, WarningCode, validate_bounds, validate_v2};
+use crate::{Document, IrError, Rule, Warning, WarningCode, knowledge, validate_bounds, validate_v2};
 
 /// How text the schema allows but a turn refuses is treated (§9).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -30,6 +30,11 @@ pub fn validate_with(doc: &Document, strictness: Strictness) -> Result<Vec<Warni
         Document::Static(ir) => validate(ir)?,
         Document::Procedural(doc) => validate_v2::procedural(doc)?,
     };
+    at_strictness(warnings, strictness)
+}
+
+/// A load keeps its text warnings; a save refuses on the first.
+pub(crate) fn at_strictness(warnings: Vec<Warning>, strictness: Strictness) -> Result<Vec<Warning>, IrError> {
     if strictness == Strictness::Save {
         if let Some((w, fault)) = warnings.iter().find_map(|w| if let WarningCode::Text(f) = w.code { Some((w, f)) } else { None }) {
             return Err(IrError::new(Rule::of_text(fault), w.path.clone(), w.message.clone()));
@@ -42,6 +47,7 @@ pub fn validate_with(doc: &Document, strictness: Strictness) -> Result<Vec<Warni
 /// warnings: what is unreachable, the stance, and text a turn refuses.
 pub fn validate(ir: &DialogueIr) -> Result<Vec<Warning>, IrError> {
     validate_bounds::check(ir)?;
+    knowledge::check_reference(ir.knowledge.as_ref())?;
     unique_ids(ir)?;
     targets(ir)?;
     disclosed_facts(ir)?;

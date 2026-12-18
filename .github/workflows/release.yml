@@ -256,7 +256,7 @@ jobs:
         with:
           python-version: '3.12'
       - if: matrix.id == 'godot'
-        run: pip install "gdtoolkit==4.*"
+        run: pip install "gdtoolkit==4.8.0"
 
       # The natives artefacts' own bytes, laid over the checkout. The natives
       # entries' build is check-jvm-shape, so they are placed first; every

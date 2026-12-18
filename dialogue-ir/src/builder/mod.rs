@@ -11,6 +11,7 @@
 //! as `dialogue.v2` when v1 cannot say them.
 
 mod fact;
+mod knowledge;
 mod parts;
 mod procedural;
 mod procedural_ends;
@@ -91,6 +92,7 @@ impl Dialogue {
             endings: Vec::new(),
             start: start.into(),
             checkpoints: Vec::new(),
+            knowledge: None,
             extensions: BTreeMap::new(),
         };
         Dialogue { ir, defaults: Vec::new() }

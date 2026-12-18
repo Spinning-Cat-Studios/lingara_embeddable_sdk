@@ -151,7 +151,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install "gdtoolkit==4.*"
+      - run: pip install "gdtoolkit==4.8.0"
 
       - name: The crate, gdlint, the snippet; every EK case; the headless demo
         env:

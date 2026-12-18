@@ -5,7 +5,8 @@ using Lingara.Embed.Json;
 namespace Lingara.Embed.Dialogues
 {
     /// <summary>
-    /// A built procedural dialogue (ADR 3.11.26j D8): immutable, always <c>dialogue.v2</c>, <c>kind: procedural</c>.
+    /// A built procedural dialogue (ADR 3.11.26j D8): immutable, <c>kind: procedural</c>, <c>dialogue.v2</c>, or
+    /// <c>dialogue.v3</c> with a knowledge database (ADR 18.12.26a).
     /// <see cref="ToCanonicalJson"/> is what <c>DialogueLoad</c> sends, held to the Rust builder's bytes by AC13.
     /// </summary>
     public sealed class ProceduralDialogue
@@ -24,11 +25,18 @@ namespace Lingara.Embed.Dialogues
         private JsonValue Tree()
         {
             var cast = b.Cast;
-            var root = Obj(("schema", Str("dialogue.v2")), ("kind", Str("procedural")), ("id", Str(cast.Id)),
+            // The write rule's procedural half (ADR 18.12.26a §8): v3 with a knowledge member, else v2.
+            var schema = cast.KnowledgeValue != null ? "dialogue.v3" : "dialogue.v2";
+            var root = Obj(("schema", Str(schema)), ("kind", Str("procedural")), ("id", Str(cast.Id)),
                 ("pedagogy", Str(cast.PedagogyValue == Pedagogy.None ? "none" : "subtle")),
                 ("npcs", Arr(cast.Npcs.Select(CanonicalJson.NpcTree))), ("facts", Arr(cast.Facts.Select(CanonicalJson.FactTree))),
                 ("endings", Arr(cast.Endings.Select(CanonicalJson.EndingTree))), ("procedural", Spec()));
             Opt(root, "title", cast.TitleText);
+            if (cast.KnowledgeValue != null)
+            {
+                Add(root, "knowledge", CanonicalJson.KnowledgeTree(cast.KnowledgeValue));
+            }
+
             return root;
         }
 

@@ -5,7 +5,8 @@ namespace Lingara.Embed.Dialogues
 {
     /// <summary>
     /// Writes a dialogue graph in C# (ADR 28.10.26g D1), for Unity and Godot C# alike: <c>dialogue.v1</c>,
-    /// or <c>dialogue.v2</c> once it declares an <see cref="Ending"/> v1 cannot say (ADR 3.11.26g §11.5).
+    /// or <c>dialogue.v2</c> once it declares an <see cref="Ending"/> v1 cannot say (ADR 3.11.26g §11.5), or
+    /// <c>dialogue.v3</c> once it names a <see cref="Knowledge"/> database (ADR 18.12.26a).
     /// Parts keep the order they are added in: edge order is meaningful, because the core
     /// auto-crosses the first open edge with no <c>when</c> and the judge takes the first match.
     /// A predicate is K1's text (<c>"trust >= 0.4"</c>), never a lambda.
@@ -78,6 +79,19 @@ namespace Lingara.Embed.Dialogues
         public DialogueBuilder Ending(string id, string? label = null)
         {
             Endings.Add(new DialogueEnding(id, label));
+            return this;
+        }
+
+        internal DialogueKnowledge? KnowledgeValue { get; private set; }
+
+        /// <summary>
+        /// The <c>knowledge.v1</c> database the NPCs know their facts from, and the most facts it fills in one turn
+        /// (ADR 18.12.26a): the dialogue is then <c>dialogue.v3</c>. The name pattern and the 1–16 range are the
+        /// core's checks, which <c>DialogueLoad</c> and <c>DialogueValidate</c> run.
+        /// </summary>
+        public DialogueBuilder Knowledge(string database, int maxEntries, KnowledgeOrder order = KnowledgeOrder.Rank)
+        {
+            KnowledgeValue = new DialogueKnowledge(database, maxEntries, order);
             return this;
         }
 

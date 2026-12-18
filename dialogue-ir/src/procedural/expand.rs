@@ -35,6 +35,8 @@ pub fn expand_with(doc: &ProceduralDialogue, npc: &str, fragment: &PlanFragment,
         endings: doc.endings.clone(),
         start: fragment.anchor.clone(),
         checkpoints: fragment.beats.iter().flat_map(|beat| words.beat(beat)).collect(),
+        // The run reads the reference from whichever IR it holds (ADR 18.12.26a §2).
+        knowledge: doc.knowledge.clone(),
         extensions: BTreeMap::new(),
     })
 }

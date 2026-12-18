@@ -2,7 +2,7 @@
 //! dialogue a builder made meets the bounds a parsed one does. Members and
 //! their JSON types are `shape.rs`'s; every number here is `limits.rs`'s.
 
-use crate::ir::{Checkpoint, DialogueIr, Disposition, Edge, Ending, FactDecl, FactType, FactValue, NpcLanguage, NpcProfile, SCHEMA_V1, SCHEMA_V2};
+use crate::ir::{Checkpoint, DialogueIr, Disposition, Edge, Ending, FactDecl, FactType, FactValue, NpcLanguage, NpcProfile, SCHEMA_V1, SCHEMA_V2, SCHEMA_V3};
 use crate::limits::*;
 use crate::path::{index, member};
 use crate::{IrError, Rule, is_ir_id};
@@ -15,12 +15,20 @@ pub(crate) fn check(ir: &DialogueIr) -> Result<(), IrError> {
     ir.checkpoints.iter().enumerate().try_for_each(|(i, c)| checkpoint(ir, c, &index("checkpoints", i)))
 }
 
-/// The members both kinds share (ADR 3.11.26g §9): the schema, the id and
-/// title, the cast, the facts and the endings.
-pub(crate) fn header(ir: &DialogueIr) -> Result<(), IrError> {
-    if ir.schema != SCHEMA_V1 && ir.schema != SCHEMA_V2 {
-        return Err(IrError::new(Rule::Bound, "schema", format!("must be \"{SCHEMA_V1}\" or \"{SCHEMA_V2}\"")));
+/// A static graph's schema, then [`header_members`].
+fn header(ir: &DialogueIr) -> Result<(), IrError> {
+    if ![SCHEMA_V1, SCHEMA_V2, SCHEMA_V3].contains(&ir.schema.as_str()) {
+        let message = format!("must be \"{SCHEMA_V1}\", \"{SCHEMA_V2}\" or \"{SCHEMA_V3}\"");
+        return Err(IrError::new(Rule::Bound, "schema", message));
     }
+    header_members(ir)
+}
+
+/// The members every kind shares (ADR 3.11.26g §9): the id and title, the
+/// cast, the facts and the endings. The schema is each caller's own check
+/// (ADR 18.12.26b §3). [`check`]'s accepts a static or procedural
+/// `dialogue.v3` (ADR 18.12.26a §1); the adaptive kind never reaches it.
+pub(crate) fn header_members(ir: &DialogueIr) -> Result<(), IrError> {
     id(&ir.id, "id")?;
     if let Some(title) = &ir.title {
         chars(title, "title", 1, MAX_TITLE_CHARS)?;

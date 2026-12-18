@@ -17,12 +17,17 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::{Number, Value};
 
+use crate::knowledge::Knowledge;
+
 /// The first `schema` string, still read and still written (§2).
 pub const SCHEMA_V1: &str = "dialogue.v1";
 /// The second, for a document v1 cannot say (ADR 3.11.26g).
 pub const SCHEMA_V2: &str = "dialogue.v2";
+/// The third: the adaptive kind (ADR 18.12.26b §3), and any document with a
+/// `knowledge` member (ADR 18.12.26a §1).
+pub const SCHEMA_V3: &str = "dialogue.v3";
 
-/// Which of the two kinds of checkpointed graph a v2 document is (§1).
+/// Which kind of checkpointed graph a document is (§1; ADR 18.12.26b §2).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
@@ -32,6 +37,9 @@ pub enum DialogueKind {
     Static,
     /// Written at runtime inside a [`crate::procedural::ProceduralSpec`].
     Procedural,
+    /// A procedural graph whose NPC weighs drives and re-plans when they
+    /// reorder: `dialogue.v3` only ([`crate::adaptive`]).
+    Adaptive,
 }
 
 /// A way a conversation can end (§11.1). A v1 document is read as declaring
@@ -189,7 +197,7 @@ pub struct Checkpoint {
     pub label: Option<String>,
 }
 
-/// A static graph, `dialogue.v1` or `dialogue.v2`.
+/// A static graph, `dialogue.v1`, `dialogue.v2` or `dialogue.v3`.
 ///
 /// Serialised directly it writes every member; the canonical writer
 /// ([`DialogueIr::to_canonical_json`]) writes the schema
@@ -215,6 +223,10 @@ pub struct DialogueIr {
     pub endings: Vec<Ending>,
     pub start: String,
     pub checkpoints: Vec<Checkpoint>,
+    /// `dialogue.v3`: the database the NPCs know their facts from (ADR
+    /// 18.12.26a §2). Absent is today.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub knowledge: Option<Knowledge>,
     /// Top-level `x-` members (P1's `x-layout`), kept as written and ignored.
     #[serde(flatten)]
     pub extensions: BTreeMap<String, Value>,

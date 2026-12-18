@@ -4,3 +4,6 @@
 * text=auto eol=lf
 # Stored with CRLF and run by cmd.exe; left byte for byte as committed.
 *.bat -text
+# The knowledge.v1 template (ADR 18.12.26a §3): compared by schema and copied
+# byte for byte, so never left to text detection.
+*.sqlite binary

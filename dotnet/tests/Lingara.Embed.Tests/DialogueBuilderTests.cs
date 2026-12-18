@@ -201,6 +201,21 @@ namespace Lingara.Embed.Tests
             Assert.EndsWith("(pool_escape)", escaped, StringComparison.Ordinal);
         }
 
+        // 18.12.26a AC12
+        [Fact]
+        public void Knowledge_writes_v3()
+        {
+            var gate = GateKeeper(named: false).Fact("password", FactType.String).Knowledge("gate.knowledge.sqlite", 2).Build();
+            Assert.Equal(DialogueVector("gate-keeper.v3.canonical.json"), gate.ToCanonicalJson());
+            var ferry = Ferryman(p => p.Knowledge("ferry.knowledge.sqlite", 4, KnowledgeOrder.Disclose)).Build();
+            Assert.Equal(DialogueVector("ferryman.knowledge.canonical.json"), ferry.ToCanonicalJson());
+
+            // Without Knowledge the v1 and v2 vectors are unchanged.
+            Assert.Equal(DialogueVector("gate-keeper.v1.canonical.json"), GateKeeper(named: false).Build().ToCanonicalJson());
+            Assert.Equal(DialogueVector("gate-keeper.v2.canonical.json"), GateKeeper(named: true).Build().ToCanonicalJson());
+            Assert.Equal(DialogueVector("ferryman.procedural.canonical.json").TrimEnd(), Ferryman().Build().ToCanonicalJson());
+        }
+
         private static DialogueBuilder Guard(Action<NpcBuilder>? profile = null) => new DialogueBuilder("gate", "greet")
             .Npc("guard", "Guard", profile)
             .Checkpoint("greet", "Ask the player their business", c => c.Edge("pass", Outcome.Success, when: "the player gives a reason"));

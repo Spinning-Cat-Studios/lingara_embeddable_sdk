@@ -93,6 +93,43 @@ pub const MIN_STALL_TURNS: u8 = 2;
 /// `termination.stall.turns`, upper bound.
 pub const MAX_STALL_TURNS: u8 = 20;
 
+// dialogue.v3's adaptive kind (ADR 18.12.26b §4). The crate's numbers until
+// Backend publishes the v3 schema file, which carries the first three.
+
+/// `adaptive.drives` holds 1 to this many, as [`MAX_GOALS`]. Raised only on
+/// demand, which only loosens validation.
+pub const MAX_DRIVES: usize = 8;
+/// The most drive ids an agenda holds, and so the most `adapt.threshold`
+/// may be: three is as much order as one planner rule can carry.
+pub const MAX_AGENDA: usize = 3;
+/// `adapt.budget`'s ceiling; the per-document cap is `min(max_beats, 16)`,
+/// which JSON Schema cannot say.
+///
+/// The worst case it prices (operator decision O2): a procedural run makes at
+/// most `1 + max_beats` plan calls, plus one per restore, and an adaptive run
+/// adds at most its budget, so `1 + 64 + 16` = **81 `embed:play` units**, plus
+/// one per restore, at the largest document. With the run's turns (at most
+/// `max_turns` = 200, one unit each) a whole run is at most **281 units**,
+/// plus one per restore.
+pub const MAX_SHIFT_BUDGET: u8 = 16;
+/// The integer a drive weight of 1 maps to (`NpcModel::start`). Not a schema
+/// bound.
+pub const SCORE_SCALE: u16 = 1000;
+
+// dialogue.v3's `knowledge` member (ADR 18.12.26a §2). Bounds O1 leaves as
+// they are: the database fills declared string facts only, within
+// MAX_DISCLOSE and MAX_FACT_STRING_CHARS.
+
+/// `knowledge.database`: a file name, lower case, never a path.
+/// [`crate::knowledge::is_database_name`] is its hand-written twin.
+pub const KNOWLEDGE_DATABASE_PATTERN: &str = "^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$";
+/// `knowledge.database`'s length in bytes.
+pub const MAX_KNOWLEDGE_DATABASE_CHARS: usize = 64;
+/// `knowledge.max_entries` runs from 1 to this (= [`MAX_DISCLOSE`]).
+pub const MAX_KNOWLEDGE_ENTRIES: usize = MAX_DISCLOSE;
+/// The `value` of a `knowledge.v1` file's `lingara_meta` `schema` row.
+pub const KNOWLEDGE_SCHEMA: &str = "knowledge.v1";
+
 /// The most members one conversation's floor seats (ADR 2.12.26k), as
 /// [`MAX_NPCS`]. The crate's own bound, not the schema's.
 pub const MAX_SEATS: usize = 8;

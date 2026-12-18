@@ -151,11 +151,16 @@ fn levels_defaults_and_build_refusals() {
 /// AC21's two documents, which the C# and GDScript builders also write: one
 /// on the v1 shorthands, one with named endings (ADR 3.11.26g §11.5).
 pub(super) fn gate_keeper(named: bool) -> Result<DialogueIr, IrError> {
+    gate_keeper_with(named, |dialogue| dialogue)
+}
+
+/// [`gate_keeper`] with `edit` applied before its checkpoint.
+fn gate_keeper_with(named: bool, edit: impl FnOnce(Dialogue) -> Dialogue) -> Result<DialogueIr, IrError> {
     let (pass, refuse): (crate::build::Target, crate::build::Target) =
         if named { (Target::ending("passed"), Target::ending("fled")) } else { (Outcome::Success.into(), Outcome::Failure.into()) };
     let dialogue = Dialogue::new("gate_keeper", "greet").npc(Npc::new("guard", "Guard"));
     let dialogue = if named { dialogue.ending("passed", "Let through").ending("fled", "Ran off") } else { dialogue };
-    dialogue
+    edit(dialogue)
         .checkpoint(
             Checkpoint::new("greet", "Ask the player their business at the gate")
                 .edge(Edge::new("pass", pass).when("the player gives a good reason"))
@@ -217,6 +222,23 @@ pub(super) fn ferryman(edit: impl FnOnce(Procedural) -> Procedural) -> Result<Pr
 
 fn canonical(doc: ProceduralDialogue) -> String {
     crate::Document::Procedural(doc).to_canonical_json()
+}
+
+/// The static v3 vector's dialogue: v1's two outcomes, so v3 comes from
+/// `knowledge` alone (ADR 18.12.26a §8).
+pub(super) fn gate_keeper_v3() -> Result<DialogueIr, IrError> {
+    gate_keeper_with(false, |d| d.fact(Fact::string("password")).knowledge("gate.knowledge.sqlite", 2))
+}
+
+// 18.12.26a AC10
+#[test]
+fn knowledge_writes_v3() {
+    let gate = gate_keeper_v3().unwrap();
+    assert_eq!(gate.schema, crate::SCHEMA_V3);
+    assert_eq!(gate.to_canonical_json(), vector("gate-keeper.v3.canonical.json"));
+    let ferry = ferryman(|p| p.knowledge("ferry.knowledge.sqlite", 4).knowledge_order(crate::KnowledgeOrder::Disclose)).unwrap();
+    assert_eq!(ferry.schema, crate::SCHEMA_V3);
+    assert_eq!(canonical(ferry), vector("ferryman.knowledge.canonical.json"));
 }
 
 // 3.11.26j AC12

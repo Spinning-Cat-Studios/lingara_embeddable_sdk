@@ -1,6 +1,7 @@
 # lingara-dialogue-ir
 
-The Lingara dialogue graph format, `dialogue.v1` and `dialogue.v2`: its Rust
+The Lingara dialogue graph format, `dialogue.v1`, `dialogue.v2` and
+`dialogue.v3` (the adaptive kind, and a `knowledge` database): its Rust
 types, its load-time checks, and the fact-predicate language an edge's
 `predicate` is written in.
 
@@ -76,6 +77,96 @@ back as `dialogue.v1`, byte for byte (`version::write_schema` is the rule).
 
 `from_json` and `load` answer a static graph and refuse a procedural document
 by name; `load_document` reads either kind.
+
+## Adaptive dialogues (dialogue.v3)
+
+A third kind, `kind: "adaptive"`, is read only as `dialogue.v3`. It is a
+procedural document, unchanged, plus a top-level `adaptive` block: what the
+NPC wants, by how much, and when a change in that is worth a new plan.
+
+```json
+"adaptive": {
+  "drives": [
+    { "goal": "fare_agreed", "weight": 0.8 },
+    { "topic": "flood", "weight": 0.5 },
+    { "topic": "smuggling", "weight": 0.2 }
+  ],
+  "adapt": { "threshold": 2, "budget": 3 }
+}
+```
+
+`load_adaptive` reads and validates one into an `AdaptiveDialogue`, whose
+`base` is an ordinary `ProceduralDialogue`, so `expand`, `seed` and
+`within_spec` take `&doc.base` as they are. `adaptive_from_value` reads
+without validating; `validate_adaptive` checks a value a builder assembled.
+`load_document` refuses an adaptive document by name: it is not a `Document`.
+
+**The rules.** `drives` holds 1 to 8. Each drive names exactly one `goal` or
+`topic` of the same document, and no two drives name one id, even across the
+two kinds. A `weight` is from 0 to 1. `adapt` is optional, and so are both of
+its members:
+
+- `threshold` is how many agenda positions must move before a re-plan, from 1
+  to `min(3, drives)`, default `min(2, drives)`;
+- `budget` is how many re-plans a run may ask for a shift, from 0 to
+  `min(max_beats, 16)`, default `max(1, max_beats / 4)`.
+
+**The model.** `NpcModel::start` maps each weight once onto `0..=1000`. From
+then on every number is an integer, so every platform steps the same model
+the same way. `step(spec, model, observation)` makes no call and reads no
+clock. An `Observation` is a goal met (`GoalMet`) or the topic a line bore on
+(`BearsOn`, or none). `turn_observations` orders one turn's observations, and
+`goal_crossed` names the goal a judged Practise exit meets. Each step runs
+four rules in order:
+
+| # | Step | Rule |
+|---|---|---|
+| 1 | Relax | every unsettled drive moves a quarter of the way back to its base, truncating toward zero |
+| 2 | Goal | a met goal settles its drive: score 0, for good |
+| 3 | Topic | a player's line on a declared topic raises it. The drive over it gains 250, capped at 1000, and the third raise exhausts the topic and settles its drive |
+| 4 | Agenda | the unsettled drives above 0, highest first, ties in declaration order, at most three |
+
+**The shift.** `Shift.moved` counts the agenda positions that differ from what
+the last plan request carried (`mark_carried`). Rank is counted, not score,
+because the planner is told an order. `Shift::over` says the threshold is
+reached. Whether a plan is asked, against the budget, is the run's decision.
+
+**The cost.** Each plan call is one `embed:play` unit. A procedural run makes
+at most `1 + max_beats` plan calls, plus one per restore. An adaptive run adds
+at most its budget. At the largest document that is `1 + 64 + 16` = **81
+plan units**, plus one per restore, and a whole run with its turns (at most
+200) is at most **281 units**, plus one per restore.
+
+## Knowledge: a database of what each NPC knows (dialogue.v3)
+
+A static or procedural document may name a `knowledge.v1` database the game
+ships beside it:
+
+```json
+"knowledge": { "database": "tavern.knowledge.sqlite", "max_entries": 8, "order": "rank" }
+```
+
+`database` is a lower-case file name, never a path
+(`KNOWLEDGE_DATABASE_PATTERN`, refused `id_pattern`); `max_entries`, 1–16, is
+the most facts the database fills in one turn; `order` is `rank` (the
+default, always written) or `disclose`. A document with the member is written
+as `dialogue.v3`; one without it is written exactly as before. The write rule
+is `version::write_schema`: `dialogue.v3` if and only if the kind is
+`adaptive` or the document has `knowledge`, otherwise v1 or v2 as above. The
+builders take it as `.knowledge(database, max_entries)` and
+`.knowledge_order(order)`.
+
+The file's schema is `knowledge/knowledge.v1.sql` in this repository (four
+tables: `lingara_meta`, `npc`, `entry`, `npc_knows`), with a committed empty
+template, `knowledge/knowledge.v1.sqlite`. Neither is in the crate package,
+and the crate links no SQLite: a reader runs the queries and hands the results
+to the pure `knowledge` module. `check_tables` holds the four tables to their
+columns (other tables are ignored) and the `lingara_meta` schema row to
+`knowledge.v1`; a fault means the file is treated as absent. `check_rows`
+keeps the dialogue's own good rows and skips a bad one, never failing the
+file; `select` fixes which entries a turn gets. Entries fill declared
+`string` facts only, so no bound of the turn changes. No kit reads the
+database yet.
 
 ## The floor: who speaks next
 

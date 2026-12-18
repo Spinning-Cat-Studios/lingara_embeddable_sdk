@@ -1,0 +1,22 @@
+{
+  "_note": "ADR 18.12.26b §9: edge ids over fragments.json's first_plan, each with the goal goal_crossed answers, or null. p1_4 is its one Practise beat (goal fare_agreed); its done edges are <beat>_x0, <beat>_ok and the same two on <beat>_again.",
+  "case": "first_plan",
+  "edges": [
+    { "edge": "p1_4_x0", "goal": "fare_agreed" },
+    { "edge": "p1_4_ok", "goal": "fare_agreed" },
+    { "edge": "p1_4_again_x0", "goal": "fare_agreed" },
+    { "edge": "p1_4_again_ok", "goal": "fare_agreed" },
+    { "edge": "p1_4_try", "goal": null },
+    { "edge": "p1_4_retry", "goal": null },
+    { "edge": "p1_4_x1", "goal": null },
+    { "edge": "p1_4_again_x1", "goal": null },
+    { "edge": "p1_4", "goal": null },
+    { "edge": "p1_4_again", "goal": null },
+    { "edge": "p1_0_x0", "goal": null },
+    { "edge": "p1_0_x1", "goal": null },
+    { "edge": "p1_1_x0", "goal": null },
+    { "edge": "p1_2_x0", "goal": null },
+    { "edge": "p1_3_end", "goal": null },
+    { "edge": "x_p1_4_ok", "goal": null }
+  ]
+}

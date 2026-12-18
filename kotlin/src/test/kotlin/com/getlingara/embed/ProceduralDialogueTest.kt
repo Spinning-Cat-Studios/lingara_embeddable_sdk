@@ -10,9 +10,10 @@ class ProceduralDialogueTest {
 
     private fun vector(name: String): String = File(root, "conformance/vectors/dialogue/$name").readText().trimEnd()
 
-    // 3.11.26g's ferryman, written with the Kotlin DSL.
-    private fun ferryman(): ProceduralDialogue =
+    // 3.11.26g's ferryman, written with the Kotlin DSL; [extra] adds one part.
+    private fun ferryman(extra: ProceduralDialogueBuilder.() -> Unit = {}): ProceduralDialogue =
         proceduralDialogue("the_ferryman", "The player needs to cross the river before dark") {
+            extra()
             title = "The ferryman"
             pedagogy = Pedagogy.SUBTLE
             ending("crossed", "Got across")
@@ -72,5 +73,13 @@ class ProceduralDialogueTest {
             embed.close()
         }
         assertFailsWith<EmbedException> { canonicalDialogue("{\"schema\":\"dialogue.v2\",\"kind\":\"procedural\"}") }
+    }
+
+    // 18.12.26a AC14: knowledge makes the document dialogue.v3, and the core
+    // canonicalises it to the Rust builder's bytes.
+    @Test
+    fun `knowledge writes v3`() {
+        val canonical = ferryman { knowledge("ferry.knowledge.sqlite", 4, KnowledgeOrder.DISCLOSE) }.canonicalJson()
+        assertEquals(vector("ferryman.knowledge.canonical.json"), canonical)
     }
 }

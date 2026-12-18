@@ -1,5 +1,6 @@
 #![doc = include_str!("../README.md")]
 
+pub mod adaptive;
 // The public name stays `build`; the files live under `builder/` because
 // scs-snapshot drops any path with a `build` component (publish/snapshot.toml).
 #[path = "builder/mod.rs"]
@@ -8,6 +9,7 @@ pub mod canonical;
 mod document;
 pub mod floor;
 pub mod ir;
+pub mod knowledge;
 mod levels;
 pub mod limits;
 mod path;
@@ -38,11 +40,13 @@ use std::fmt;
 
 use serde_json::Value;
 
+pub use adaptive::{AdaptiveDialogue, adaptive_from_value, load_adaptive, validate_adaptive};
 pub use document::{Document, document_from_value, load_document};
 pub use ir::{
     Checkpoint, DialogueIr, DialogueKind, Disposition, Edge, Ending, FactDecl, FactType, FactValue, NpcLanguage, NpcProfile,
-    Pedagogy, SCHEMA_V1, SCHEMA_V2,
+    Pedagogy, SCHEMA_V1, SCHEMA_V2, SCHEMA_V3,
 };
+pub use knowledge::{Knowledge, KnowledgeOrder};
 pub use levels::Level;
 pub use rule::{Rule, WarningCode};
 pub use validate::{Strictness, validate, validate_with};
@@ -92,7 +96,7 @@ impl fmt::Display for Warning {
     }
 }
 
-/// Reads a static graph, `dialogue.v1` or `dialogue.v2`, from its text. Every
+/// Reads a static graph, `dialogue.v1`, `dialogue.v2` or `dialogue.v3`, from its text. Every
 /// member is held to its JSON type and closed object first, so a refusal names
 /// its path; the bounds and the semantic rules are [`validate`]'s. A procedural
 /// document is refused by name: read it with [`load_document`].

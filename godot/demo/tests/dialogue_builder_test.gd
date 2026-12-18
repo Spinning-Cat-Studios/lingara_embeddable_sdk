@@ -216,3 +216,20 @@ func test_endings_follow_the_write_rule() -> Array[String]:
 		if not fault.begins_with(path + ":"):
 			problems.append("expected a refusal at %s, got \"%s\"" % [path, fault])
 	return problems
+
+
+## 18.12.26a AC13: knowledge() makes the gate keeper dialogue.v3, at the Rust
+## builder's bytes; without it the v1 and v2 gate keepers are unchanged.
+func test_knowledge_writes_v3() -> Array[String]:
+	var problems: Array[String] = []
+	var gate := gate_keeper(false)
+	gate.fact("password", "string")
+	gate.knowledge("gate.knowledge.sqlite", 2)
+	var written := gate.to_canonical_json().to_utf8_buffer()
+	if written != _bytes("gate-keeper.v3.canonical.json"):
+		problems.append("gate-keeper.v3.canonical.json: wrote %s" % written.get_string_from_utf8())
+	for named: bool in [false, true]:
+		var name := "gate-keeper.v2.canonical.json" if named else "gate-keeper.v1.canonical.json"
+		if gate_keeper(named).to_canonical_json().to_utf8_buffer() != _bytes(name):
+			problems.append("%s changed without knowledge()" % name)
+	return problems

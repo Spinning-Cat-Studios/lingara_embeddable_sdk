@@ -4,8 +4,8 @@ using System.Collections.Generic;
 namespace Lingara.Embed.Dialogues
 {
     /// <summary>
-    /// Writes a procedural dialogue in C# (ADR 3.11.26j D8), for Unity and Godot C#: always <c>dialogue.v2</c>,
-    /// <c>kind: procedural</c>. Nobody writes its checkpoints: the builder draws the box the planner fills (the
+    /// Writes a procedural dialogue in C# (ADR 3.11.26j D8), for Unity and Godot C#: <c>dialogue.v2</c>, or
+    /// <c>dialogue.v3</c> with <see cref="Knowledge"/> (ADR 18.12.26a), <c>kind: procedural</c>. Nobody writes its checkpoints: the builder draws the box the planner fills (the
     /// premise, what may come up, what may be disclosed, and when the run stops). Atoms are an enum, never free
     /// text. <see cref="Build"/> checks the structure, the two mistakes the planner cannot recover from among them;
     /// the rest of the crate's rules run in <c>DialogueLoad</c> and <c>DialogueValidate</c>.
@@ -52,6 +52,13 @@ namespace Lingara.Embed.Dialogues
 
         /// <summary>The fact keys a Reveal beat may disclose: the knowledge pool.</summary>
         public ProceduralBuilder Disclosable(params string[] keys) => With(() => DisclosableKeys.AddRange(keys));
+
+        /// <summary>
+        /// The <c>knowledge.v1</c> database the NPCs know their facts from (ADR 18.12.26a): the document is then
+        /// <c>dialogue.v3</c>. The core checks the name and the range at load.
+        /// </summary>
+        public ProceduralBuilder Knowledge(string database, int maxEntries, KnowledgeOrder order = KnowledgeOrder.Rank) =>
+            With(() => Cast.Knowledge(database, maxEntries, order));
 
         /// <summary>Something that may come up; <paramref name="spec"/> sets with whom, when, and what it discloses.</summary>
         public ProceduralBuilder Topic(string id, string about, Action<TopicBuilder>? spec = null)

@@ -9,9 +9,10 @@
 
 use serde_json::{Map, Number, Value};
 
-use crate::ir::{DialogueIr, SCHEMA_V1, SCHEMA_V2};
+use crate::adaptive::AdaptiveDialogue;
+use crate::ir::{DialogueIr, SCHEMA_V1, SCHEMA_V3};
 use crate::procedural::ProceduralDialogue;
-use crate::version::static_schema;
+use crate::version::{procedural_schema, static_schema};
 
 impl DialogueIr {
     /// The dialogue's canonical text: JCS over its normal form, no
@@ -29,8 +30,8 @@ impl DialogueIr {
 }
 
 /// The IR as a JSON value in normal form (`ir.rs` serialises it so), under
-/// the written schema: a v1 write carries no `endings`, a v2 write names its
-/// `kind`, as it names its `pedagogy`.
+/// the written schema: a v1 write carries no `endings`, a v2 or v3 write
+/// names its `kind`, as it names its `pedagogy`.
 fn normal_form(ir: &DialogueIr) -> Value {
     let schema = static_schema(ir);
     let mut value = to_value(ir);
@@ -45,12 +46,27 @@ fn normal_form(ir: &DialogueIr) -> Value {
     value
 }
 
-/// A procedural document in normal form: always `dialogue.v2`.
+/// A procedural document in normal form, under the schema
+/// [`crate::version::write_schema`] chooses: `dialogue.v3` with a
+/// `knowledge` member (whose `order` is always written), else `dialogue.v2`.
 pub(crate) fn procedural_normal_form(doc: &ProceduralDialogue) -> Value {
     let mut value = to_value(doc);
     if let Value::Object(map) = &mut value {
-        map.insert("schema".into(), Value::String(SCHEMA_V2.into()));
+        map.insert("schema".into(), Value::String(procedural_schema(doc).into()));
         map.insert("kind".into(), Value::String("procedural".into()));
+    }
+    value
+}
+
+/// An adaptive document in normal form (ADR 18.12.26b §3): the procedural
+/// normal form under `dialogue.v3` and `kind: adaptive`, plus `adaptive`
+/// (drives in author order, `adapt` only when one of its members is set).
+pub(crate) fn adaptive_normal_form(doc: &AdaptiveDialogue) -> Value {
+    let mut value = procedural_normal_form(&doc.base);
+    if let Value::Object(map) = &mut value {
+        map.insert("schema".into(), Value::String(SCHEMA_V3.into()));
+        map.insert("kind".into(), Value::String("adaptive".into()));
+        map.insert("adaptive".into(), to_value(&doc.adaptive));
     }
     value
 }

@@ -1,7 +1,7 @@
 PATH
   remote: .
   specs:
-    lingara-embed (0.3.0.pre.alpha.4)
+    lingara-embed (0.3.0.pre.alpha.6)
       lingara (>= 0.3.0.pre.alpha.1, < 0.4)
 
 GEM

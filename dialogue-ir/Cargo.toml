@@ -1,11 +1,11 @@
 [package]
 name = "lingara-dialogue-ir"
 # The trio's one VERSION (roadmap D10); the release tooling writes it.
-version = "0.3.0-alpha.4"
+version = "0.3.0-alpha.6"
 edition = "2024"
 rust-version = "1.87"
 license = "MIT"
-description = "The Lingara dialogue graph format (dialogue.v1 and dialogue.v2, static and procedural): its types, its load-time checks, the procedural expansion and the fact-predicate language, shared by the embed kits and the server."
+description = "The Lingara dialogue graph format (dialogue.v1 and dialogue.v2, static and procedural; dialogue.v3, adaptive and with a knowledge database): its types, its load-time checks, the procedural expansion, the adaptive NPC model and the fact-predicate language, shared by the embed kits and the server."
 repository = "https://github.com/Spinning-Cat-Studios/lingara_embeddable_sdk"
 homepage = "https://getlingara.com"
 readme = "README.md"
@@ -30,3 +30,11 @@ serde = { version = "1", features = ["derive"] }
 # `float_roundtrip`: the shortest round-trip digits are JCS only if the parse
 # was exact (ADR 28.10.26g D2). A feature of serde_json, not a dependency.
 serde_json = { version = "1", features = ["float_roundtrip"] }
+
+# The `knowledge.v1` template's example and test only (ADR 18.12.26a §9): no
+# dependent builds a dependency's dev-dependencies, so nothing that links this
+# crate compiles SQLite. 0.40: the newest whose manifest does not ask for more
+# than CORE_MSRV (0.41–0.44 declare rust-version 1.89), since C1 makes it a
+# normal dependency of lingara-embed.
+[dev-dependencies]
+rusqlite = { version = "0.40", features = ["bundled"] }

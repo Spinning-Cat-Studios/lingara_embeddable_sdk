@@ -171,6 +171,12 @@ compares bytes with no trimming):
 | `canonical-numbers.json` | `builder` and `full` lists of `{input, canonical}`, each `input` the number's text | `builder`: every writer; `full`: the Rust writer |
 | `level-labels.json` | CEFR (1–6), JLPT (`N5` 1 … `N1` 5) and `native` (9) | every kit's level helpers |
 | `floor-turns.json` | `steps`: `join` / `leave` / `turn` from an empty floor; a `turn` gives each seat's table bid, the `claims`, the expected `speaker` (or `null`) and its addressee, and some steps the `floor` after (ADR 2.12.26k) | the Rust crate (`lingara-dialogue-ir`'s `floor`) |
+| `ferryman.adaptive.json` | `ferryman.procedural.json` as `dialogue.v3`, `kind: adaptive`, with three drives and no `adapt` (threshold 2, budget 3) (ADR 18.12.26b) | the Rust crate's `load_adaptive`; Backend's validator; the adaptive builders |
+| `ferryman.adaptive.canonical.json` | its canonical bytes | the Rust writer; the adaptive builders |
+| `gate-keeper.v3.canonical.json` | `gate-keeper.v1`'s graph plus a `password` string fact and `knowledge` (`gate.knowledge.sqlite`, 2, `rank` written): `dialogue.v3` from `knowledge` alone, `kind: static` and v1's two `endings` (ADR 18.12.26a) | the Rust, C# and GDScript static builders |
+| `ferryman.knowledge.canonical.json` | `ferryman.procedural`'s canonical bytes plus `knowledge` (`ferry.knowledge.sqlite`, 4, `disclose`), so `dialogue.v3` (ADR 18.12.26a) | the Rust and C# procedural builders; the Kotlin DSL through the core |
+| `adaptive-steps.json` | `replays` from `NpcModel::start`, each step a `start`, a `mark_carried` or an `observe`, with the whole model and the shift's `moved` expected after it: the ADR's worked steps, a line with no topic, an undeclared topic, a non-player speaker, an exhausting third raise, and a tie kept in declaration order | the Rust crate's `adaptive::step`; the embed core's adaptive run |
+| `adaptive-crossings.json` | edge ids over `fragments.json`'s `first_plan`, each with the goal `goal_crossed` answers or `null` | the Rust crate's `adaptive::goal_crossed` |
 
 `canonical-strings.json` and `canonical-numbers.json` are shared fixtures:
 **Backend** (its dialogue export, ADR 28.10.26h) vendors them, so its writer

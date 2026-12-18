@@ -157,6 +157,14 @@ speaks at the lower of its level and the learner's; under `none`, at its own.
 A number `default` is an integer up to 2^53 − 1 or has at most four decimal
 places in `1e-4 ≤ |x| < 1e9`.
 
+`d.knowledge("tavern.knowledge.sqlite", 8)` names the `knowledge.v1` database
+the NPCs know their facts from, and the most facts it fills in one turn
+(1–16); a third argument, `"rank"` (the default) or `"disclose"`, says which
+keys a turn fills first. The dialogue is then `dialogue.v3`. The name is a
+lower-case file name, never a path, and the core checks it at load. No kit
+reads the database yet: in this release the member loads and is ignored
+(embed ADR 18.12.26a).
+
 ## Practice
 
 ```gdscript
