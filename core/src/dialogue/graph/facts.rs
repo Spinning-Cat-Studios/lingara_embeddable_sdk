@@ -6,7 +6,7 @@
 //! `may_disclose` keys that have a sendable value, never a `predicate`, and
 //! the offered edges in IR order.
 
-use lingara_dialogue_ir::{DialogueIr, Edge, FactValue, limits, predicate, text};
+use lingara_dialogue_ir::{DialogueIr, Edge, FactValue, knowledge, limits, predicate, text};
 use serde_json::{Map, Value, json};
 
 use crate::dialogue::graph::runner::GraphState;
@@ -55,11 +55,42 @@ pub(crate) fn turn_fields(state: &GraphState, body: &mut Value) -> Vec<String> {
     if !offered.is_empty() {
         body["edges"] = offered.iter().map(|edge| json!({ "id": edge.id, "to": edge.to, "when": edge.when })).collect();
     }
-    let facts: Map<String, Value> = checkpoint.may_disclose.iter().filter_map(|key| sendable(state, key).map(|value| (key.clone(), json!(value)))).collect();
+    let facts = disclosed(state);
     if !facts.is_empty() {
         body["facts"] = Value::Object(facts);
     }
     offered.iter().map(|edge| edge.id.clone()).collect()
+}
+
+/// The turn's `facts` (ADR 18.12.26h §4): each `may_disclose` key, in order,
+/// sends the game's value when it set one; else, when the run holds
+/// knowledge, the body of the entry the NPC knows for it, chosen by C0's
+/// `select`; else nothing for a key the file governs (the NPC does not know
+/// it, or `max_entries` was reached); else its sendable `default`, as before.
+/// Every key comes from `may_disclose` and every body passed C0's row check,
+/// so the turn's bounds hold without a new check.
+fn disclosed(state: &GraphState) -> Map<String, Value> {
+    let may_disclose = &state.current().may_disclose;
+    let set = state.set_facts();
+    let checked = state.knowledge().zip(state.ir().knowledge.as_ref());
+    let filled = match checked {
+        Some((checked, reference)) => {
+            let keys: Vec<&str> = may_disclose.iter().map(String::as_str).filter(|key| !set.contains_key(*key)).collect();
+            knowledge::select(checked, &state.npc().id, &keys, reference.max_entries, reference.order)
+        }
+        None => Vec::new(),
+    };
+    let governed = |key: &str| checked.is_some_and(|(checked, _)| checked.governed.contains(key));
+    let value = |key: &String| -> Option<Value> {
+        if set.contains_key(key) {
+            return sendable(state, key).map(|value| json!(value));
+        }
+        if let Some(found) = filled.iter().find(|s| &s.key == key) {
+            return Some(json!(found.body));
+        }
+        if governed(key) { None } else { sendable(state, key).map(|value| json!(value)) }
+    };
+    may_disclose.iter().filter_map(|key| value(key).map(|v| (key.clone(), v))).collect()
 }
 
 /// ADR 3.11.26j D7: the NPC's `disposition` as written, and `steer` (the

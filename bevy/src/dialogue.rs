@@ -22,7 +22,7 @@ use bevy::ecs::world::World;
 use lingara_embed::{Command, DialogueId, NpcTurnUpdate, RequestId};
 
 pub use npc::NpcDialogue;
-pub(crate) use story::{on_checkpoint, on_ended, on_load_failed, on_loaded, on_planned};
+pub(crate) use story::{on_checkpoint, on_ended, on_knowledge, on_load_failed, on_loaded, on_planned, on_shifted};
 pub use transcript::{NpcTranscript, Turn};
 
 use crate::core::{Lingara, id_of};

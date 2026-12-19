@@ -1,5 +1,33 @@
 # Changelog
 
+## v0.3.0-alpha.7 — 2026-12-19
+
+
+Generated from Lingara API 2026-12-festive-robin (development) at spec backend@911796dfd667d6f5f5e944c4e0388a3c9895131d.
+
+### Added
+
+- The knowledge reader (ADR 18.12.26h): a `dialogue.v3` document's `knowledge` file is read once per load, checked with `lingara-dialogue-ir`'s validator, and fills each turn's `may_disclose` keys from what the bound NPC knows. The core's `knowledge` feature (off by default) compiles a bundled SQLite.
+- `EmbedConfig.knowledge_dir`: the absolute directory a dialogue's file is read from. Mirrored as `EmbedOptions.KnowledgeDirectory` (C#, Unity's `knowledgeFolder` and `knowledgeFiles`), the UniFFI record's `knowledgeDir` and `LingaraEmbedJava.Builder.knowledgeDir(Path)`, Godot's `knowledge_dir` property, and Bevy's `LingaraConfig::knowledge_dir`.
+- `EmbedEvent::DialogueKnowledge { dialogue, database, outcome, skipped, detail }` and `KnowledgeOutcome` (`loaded`, `no_directory`, `missing`, `invalid`, `unsupported`), in every binding: a C# event, a Java visitor method (a new abstract method on `EmbedEventVisitor`), the Godot `dialogue_knowledge` signal, Unreal's decoder and a Bevy Message on the NPC's entity.
+- `LingaraKnowledge.install(Context, String)` in `natives-android`: copies a game's `*.sqlite` assets to app storage and answers the directory.
+- EK16: a dialogue with `knowledge` and no directory runs as today and says `no_directory` once.
+- Adaptive dialogues in the core (ADR 18.12.26d): a `dialogue.v3` document of `kind: adaptive` loads inline or stored and runs as a procedural run whose NPC keeps a model of its drives. Every plan body carries `agenda`; a turn that offers edges carries `checkpoint.topics`, and the judge's `topic` frame steps the model; an agenda that moves past `adapt.threshold` asks a `shift` plan, at most `adapt.budget` a run, so a run makes at most `1 + beats + budget` plan calls.
+- `EmbedEvent::DialogueShifted { dialogue, agenda, plan }` and `ShiftPlan` (`off`, `in_flight`, `carried`, `spent`, `asked`), in every binding: a C# event, a Java visitor method (a new abstract method on `EmbedEventVisitor`), the UniFFI enum variant, the Godot `dialogue_shifted` signal, Unreal's decoder and a Bevy Message on the NPC's entity.
+- `ProceduralProgress.adaptive`: an adaptive run's model, shifts and met topics as opaque text, saved in the snapshot and required on its restore. Mirrored as the UniFFI record's `adaptive` and C#'s `ProceduralProgress.Adaptive`.
+- EK15: an adaptive run's agenda, topics and `shift` plans, and `dialogue_shifted`'s five words.
+- The adaptive builders (ADR 18.12.26e): `dialogue_ir::build::Adaptive` with `Drive` and `Adapt` (Rust, and Bevy through it), `AdaptiveBuilder` with `Drive` (C#, for Unity and Godot C#) and the `adaptiveDialogue { drives { … }; adapt(…) }` DSL (Kotlin, and Java through `AdaptiveDialogues`). Each wraps its kit's procedural builder, writes `dialogue.v3`, `kind: adaptive`, and is held to the shared golden vectors and `adaptive-builder-refusals.json`. `NpcDialogue::adaptive` opens one on a Bevy entity, and `canonicalDialogue` canonicalises the third kind.
+- Per kit: Unity (dotnet), Godot (GDExtension and C#), the JVM kits on desktop and Android, and Bevy (opt-in `knowledge` feature) read the file. Unreal's library carries the reader but its plugin has no setting yet, so its dialogues report `no_directory`. The web widget does not read knowledge. `tools/knowledge-size/measure.sh` measures what the reader adds to each prebuilt library; the figures are not yet in the kit READMEs.
+
+### Changed
+
+- The library floor is `lingara` 0.3.0-alpha.3 in every server kit, the clients release that carries the adaptive wire (`agenda`, `checkpoint.topics`, the `topic` turn event).
+- The kits are built and linted on one pinned Rust, 1.98.1, locally and in CI, in place of the day's stable (ADR 18.12.26m). The MSRV checks still run at 1.87.
+
+### Fixed
+
+### Removed
+
 ## v0.3.0-alpha.6 — 2026-12-18
 
 

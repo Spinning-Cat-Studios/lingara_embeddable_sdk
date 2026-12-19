@@ -64,4 +64,12 @@ whole; the Bevy region's bytes are tested against it
 (`the_procedural_region_writes_the_snippet_document`). `gdscript` has no
 procedural builder yet, so no such key.
 
+The same four also carry `adaptiveDialogue`: the market gossip's box with
+three drives and a shift budget added, built with that kit's adaptive builder
+and loaded with `DialogueLoad` (ADR 18.12.26e §6).
+`dialogue/market-gossip-adaptive.json` is its canonical text, shown whole; the
+Bevy region's bytes are tested against it
+(`the_adaptive_region_writes_the_snippet_document`). `gdscript` has no
+adaptive builder, so no such key.
+
 Each kit writes its own surfaces' snippets in the change that lands it.

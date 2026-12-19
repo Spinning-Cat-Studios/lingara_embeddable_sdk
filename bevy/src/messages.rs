@@ -5,8 +5,8 @@ use bevy::ecs::entity::Entity;
 use bevy::ecs::message::Message;
 use bevy::ecs::resource::Resource;
 use lingara_embed::{
-    CloseReason, CrossedVia, EmbedError, EmbedEvent, EmbedStatus, FactValue, Header, LingaraEvent, PlanKeptReason, PlanOutcome,
-    PracticeSnapshot, PracticeSource, Reaction, RequestId, Secret, TokenReason, TracedBeat, UpdateAvailable, WorldContext,
+    CloseReason, CrossedVia, EmbedError, EmbedEvent, EmbedStatus, FactValue, Header, KnowledgeOutcome, LingaraEvent, PlanKeptReason, PlanOutcome,
+    PracticeSnapshot, PracticeSource, Reaction, RequestId, Secret, ShiftPlan, TokenReason, TracedBeat, UpdateAvailable, WorldContext,
 };
 
 use crate::practice::PracticeAction;
@@ -89,6 +89,16 @@ pub struct DialoguePlanned {
     pub reason: Option<PlanKeptReason>,
 }
 
+/// An adaptive NPC's agenda moved (ADR 18.12.26d D7): its drive ids, most
+/// pressing first, and what the planner was doing. A game may show what the
+/// NPC is now after; the NPC talks on either way.
+#[derive(Message, Debug, Clone, PartialEq, Eq)]
+pub struct DialogueShifted {
+    pub entity: Entity,
+    pub agenda: Vec<String>,
+    pub plan: ShiftPlan,
+}
+
 /// A stored dialogue on `entity` loaded at revision `rev` (ADR 3.11.26f §5).
 #[derive(Message, Debug, Clone, PartialEq, Eq)]
 pub struct DialogueLoaded {
@@ -103,6 +113,19 @@ pub struct DialogueLoaded {
 pub struct DialogueLoadFailed {
     pub entity: Entity,
     pub error: EmbedError,
+}
+
+/// What the load of `entity`'s dialogue found of its `knowledge` file
+/// (ADR 18.12.26h §6), once per load of a dialogue that names one. Anything
+/// but `Loaded` means the NPC talks on without it; `skipped` counts the rows
+/// a loaded file skipped, and `detail` says why a file is `Invalid`.
+#[derive(Message, Debug, Clone, PartialEq, Eq)]
+pub struct DialogueKnowledge {
+    pub entity: Entity,
+    pub database: String,
+    pub outcome: KnowledgeOutcome,
+    pub skipped: u32,
+    pub detail: Option<String>,
 }
 
 /// A practice session reached a terminal phase. Written once per session.

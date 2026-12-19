@@ -93,6 +93,15 @@ impl LingaraConfig {
         self
     }
 
+    /// The directory a dialogue's `knowledge` file is read from (ADR 18.12.26h
+    /// §8): an absolute path, which the game makes (the core refuses a
+    /// relative one as `Config`). The reader needs the `knowledge` feature;
+    /// without it a dialogue that names a file says `Unsupported`.
+    pub fn knowledge_dir(mut self, path: impl Into<String>) -> Self {
+        self.embed.knowledge_dir = Some(path.into());
+        self
+    }
+
     /// `false` starts the stream paused: a game that reads no stream event pays nothing.
     pub fn stream_on_start(mut self, on: bool) -> Self {
         self.embed.stream_on_start = on;
@@ -105,19 +114,16 @@ impl LingaraConfig {
         self
     }
 
-    /// The config the core starts with: the kit names itself first (EK10).
+    /// The config the core starts with: the kit names itself first (EK10),
+    /// `bevy_lingara/<version>`, then the game's suffix when it sets one.
     pub(crate) fn core_config(&self) -> EmbedConfig {
         let mut config = self.embed.clone();
-        config.user_agent_suffix = Some(user_agent(config.user_agent_suffix.as_deref()));
+        let user_agent = match config.user_agent_suffix.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+            Some(game) => format!("{KIT_TOKEN} {game}"),
+            None => KIT_TOKEN.to_owned(),
+        };
+        config.user_agent_suffix = Some(user_agent);
         config
-    }
-}
-
-/// `bevy_lingara/<version>`, then the game's suffix when it sets one.
-pub(crate) fn user_agent(game: Option<&str>) -> String {
-    match game.map(str::trim).filter(|s| !s.is_empty()) {
-        Some(game) => format!("{KIT_TOKEN} {game}"),
-        None => KIT_TOKEN.to_owned(),
     }
 }
 

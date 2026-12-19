@@ -117,3 +117,7 @@ is being destroyed.
   `lingara_embed::Client` directly, one per player.
 - The subsystem lives on the game instance, so a conversation survives a
   level change.
+- **Knowledge files.** The library carries the core's knowledge reader, but
+  this plugin has no loader yet, so a dialogue with `knowledge` runs without
+  it and emits `dialogue_knowledge` with `no_directory`. What the reader adds
+  to the library: see ADR 18.12.26h.

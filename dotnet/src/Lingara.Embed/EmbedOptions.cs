@@ -42,6 +42,13 @@ namespace Lingara.Embed
         /// </summary>
         public string? EmbedVersion { get; set; }
 
+        /// <summary>
+        /// The absolute path of a readable directory holding the dialogues' <c>knowledge</c> files
+        /// (ADR 18.12.26h §8); a relative or empty one is refused as <c>Config</c>. Null leaves it
+        /// unset, and a dialogue with <c>knowledge</c> then runs without it.
+        /// </summary>
+        public string? KnowledgeDirectory { get; set; }
+
         public uint? QueueCapacity { get; set; }
 
         public uint? TokenWaitTimeoutMs { get; set; }
@@ -78,6 +85,7 @@ namespace Lingara.Embed
 
             OptString(w, "api_version", ApiVersion);
             OptString(w, "embed_version", EmbedVersion);
+            OptString(w, "knowledge_dir", KnowledgeDirectory);
             OptNumber(w, "queue_capacity", QueueCapacity);
             OptNumber(w, "token_wait_timeout_ms", TokenWaitTimeoutMs);
             OptNumber(w, "stream_idle_timeout_ms", StreamIdleTimeoutMs);

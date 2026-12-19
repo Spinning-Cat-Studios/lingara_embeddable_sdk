@@ -159,6 +159,70 @@ commands.spawn(NpcDialogue::procedural(&gossip, "mei", "zh", 2)?);
 metered unit, at most `1 + beats` a run; see the core's *Procedural dialogues*.
 `DialogueEnded::trace` is the path the player took, as beat ids, never text.
 
+### An adaptive NPC
+
+An adaptive dialogue is a procedural one whose NPC wants things: wrap the
+`Procedural` box in `dialogue_ir::build::Adaptive` and give it drives, each
+naming a goal or a topic of the document, weighted 0–1. `build()` runs the
+crate's own checks, so a drive that names nothing is refused at its path:
+
+```rust,ignore
+let gossip = Adaptive::new(market_gossip_box())   // the Procedural above, not yet built
+    .drive(Drive::goal("tea_paid", 0.8))
+    .drive(Drive::topic("news", 0.5))
+    .adapt(Adapt::default().budget(2))             // optional: threshold and budget
+    .build()?;
+commands.spawn(NpcDialogue::adaptive(&gossip, "mei", "zh", 2)?);
+// each move of her agenda: DialogueShifted { entity, agenda, plan }
+```
+
+Everything a procedural NPC does still holds; a shift that re-plans costs a
+plan call, at most `adapt.budget` a run.
+
+### Knowledge files
+
+A `dialogue.v3` document can name a `knowledge.v1` SQLite database its NPCs
+know their facts from. The reader is the plugin's `knowledge` feature, **off
+by default**, because it compiles a bundled SQLite into your game:
+
+```toml
+bevy_lingara = { version = "…", features = ["knowledge"] }
+```
+
+Then tell the core which directory holds the files, as an **absolute** path
+(a relative one is refused as `Config` when the plugin starts). On desktop,
+beside the executable's `assets/`:
+
+```rust,ignore
+let exe_dir = std::env::current_exe()?.parent().unwrap().to_path_buf();
+let knowledge = exe_dir.join("assets/knowledge");
+app.add_plugins(LingaraPlugin::new(
+    LingaraConfig::new().knowledge_dir(knowledge.to_string_lossy()),
+));
+```
+
+**On Android**, Bevy's assets live inside the APK, where SQLite cannot open
+them. Copy each database out to the app's internal storage yourself (read
+it through Bevy's `AssetServer` or the Android asset manager, write it under
+`AndroidApp::internal_data_path()`) before the plugin starts, and pass that
+directory. Copy again when the app updates, so a new file replaces the old.
+
+The core opens the file read-only, once per load, and never writes or
+creates anything. Each load of a dialogue that names a file writes one
+`DialogueKnowledge { entity, database, outcome, skipped, detail }` on the
+NPC's entity: `Loaded` (with the count of rows it `skipped`), or why the NPC
+talks on without it — `NoDirectory` (no `knowledge_dir`), `Missing`,
+`Invalid` (`detail` says why) or `Unsupported` (a directory is set but the
+`knowledge` feature is not). Every outcome but `Loaded` runs the dialogue as
+one without the file; the NPC is never stopped.
+
+#### What knowledge adds
+
+Not measured yet: `tools/knowledge-size/measure.sh bevy host` builds the demo
+with and without `bevy_lingara/knowledge` and prints the difference (ADR
+18.12.26h §9). The figure, with its version and date, lands here once it has
+run.
+
 ## Practice
 
 ```rust,ignore

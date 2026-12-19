@@ -108,10 +108,16 @@ data! {
         DialogueEnded { dialogue: DialogueId, outcome: String, checkpoint: String, edge: Option<String>, #[serde(default, skip_serializing_if = "Option::is_none")] trace: Option<Vec<TracedBeat>> },
         /// A procedural run's plan landed (ADR 3.11.26j D9): `checkpoints` are the new expansion's when `accepted`, empty when `kept`.
         DialoguePlanned { dialogue: DialogueId, outcome: PlanOutcome, checkpoints: Vec<String>, #[serde(default, skip_serializing_if = "Option::is_none")] reason: Option<PlanKeptReason> },
+        /// An adaptive run's agenda moved past its threshold on a finished turn (ADR 18.12.26d D7):
+        /// the drive ids it wants now, best first, and how the shift was served. After any `DialoguePlanned` of the same turn.
+        DialogueShifted { dialogue: DialogueId, agenda: Vec<String>, plan: ShiftPlan },
         /// A stored dialogue's revision `rev` is loaded; `CheckpointReached { via: start }` follows.
         DialogueLoaded { dialogue: DialogueId, dialogue_id: String, rev: u64 },
         /// A stored dialogue could not load; its id is gone.
         DialogueLoadFailed { dialogue: DialogueId, error: EmbedError },
+        /// Once per load of a dialogue with `knowledge` (ADR 18.12.26h §6): what its file held.
+        /// `skipped` counts the rows a `loaded` file skipped; `detail` says why a file is `invalid`.
+        DialogueKnowledge { dialogue: DialogueId, database: String, outcome: KnowledgeOutcome, skipped: u32, detail: Option<String> },
         Error { error: EmbedError },
         Log { level: LogLevel, target: String, message: String },
         /// Once per handle: the build's `embed_version` has a newer or better one (ADR 30.10.26p).

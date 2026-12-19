@@ -6,12 +6,13 @@
 
 use std::sync::Arc;
 
+use lingara_dialogue_ir::knowledge::CheckedKnowledge;
 use lingara_dialogue_ir::{DialogueIr, Document};
 
 use crate::commands::Dispatch;
 use crate::dialogue::graph::procedural::{self, load, load::Opened};
 use crate::dialogue::graph::stored::{self, Pending};
-use crate::dialogue::graph::{GraphState, TARGET, emit, load_ir};
+use crate::dialogue::graph::{AnyDocument, GraphState, TARGET, emit, load_ir};
 use crate::dialogue::{Dialogue, check};
 use crate::embed::Embed;
 use crate::error::{EmbedError, ErrorKind};
@@ -58,13 +59,15 @@ fn config(state: &GraphState, session: GraphSession) -> DialogueConfig {
 
 /// A run of a validated `ir` for `session`, its seeded facts and then the
 /// `held` ones applied in order, before the first auto-crossing: shared by
-/// an inline load and a stored one (ADR 28.10.26i D2).
-pub(super) fn open_run(ir: Arc<DialogueIr>, session: GraphSession, held: &[(String, FactValue)]) -> Result<(GraphState, DialogueConfig), EmbedError> {
+/// an inline load and a stored one (ADR 28.10.26i D2). The run holds the
+/// `knowledge` its load read (ADR 18.12.26h §3).
+pub(super) fn open_run(ir: Arc<DialogueIr>, session: GraphSession, held: &[(String, FactValue)], knowledge: Option<Arc<CheckedKnowledge>>) -> Result<(GraphState, DialogueConfig), EmbedError> {
     if session.frontier.is_some() || session.progress.is_some() {
         return Err(invalid("`frontier` and `progress` restore a procedural dialogue, not a static one"));
     }
     let npc = cast_member(&ir, session.npc.as_deref())?;
     let mut state = GraphState::new(Arc::clone(&ir), npc, start_at(&ir, session.checkpoint.as_deref())?);
+    state.hold_knowledge(knowledge);
     for (key, value) in session.facts.iter().chain(held.iter().map(|(k, v)| (k, v))) {
         state.set_fact(key, value.clone()).map_err(invalid)?;
     }
@@ -89,8 +92,9 @@ fn loading_config(session: &GraphSession) -> DialogueConfig {
 }
 
 impl Embed {
-    /// Loads a `dialogue.v1` or `dialogue.v2` graph of either kind and opens
-    /// a run of it. A static graph's `CheckpointReached { via: start }`
+    /// Loads a `dialogue.v1`, `dialogue.v2` or `dialogue.v3` document of any
+    /// kind and opens a run of it; an adaptive one runs as a procedural run
+    /// with its NPC's model (ADR 18.12.26d D1). A static graph's `CheckpointReached { via: start }`
     /// follows the returned id, then any auto crossings. A procedural one
     /// answers its id in `loading` until its first plan lands (ADR 3.11.26j
     /// D1), then `DialoguePlanned` and `CheckpointReached { via: start }`; a
@@ -104,17 +108,22 @@ impl Embed {
             DialogueSource::Stored { dialogue_id } => return self.load_stored(&dialogue_id, session),
         };
         let (doc, warnings) = load_ir(&ir_json).map_err(invalid)?;
+        // ADR 18.12.26h §3: read once, here, with no lock held.
+        let read = doc.read_knowledge(&*self.shared.knowledge);
         let opened = match doc {
-            Document::Static(ir) => {
-                let (mut state, config) = open_run(Arc::new(ir), session, &[])?;
+            AnyDocument::Document(Document::Static(ir)) => {
+                let (mut state, config) = open_run(Arc::new(ir), session, &[], read.knowledge)?;
                 let steps = state.start();
                 Opened { dialogue: Dialogue::new(config, Some(state)), steps, plan: None }
             }
-            Document::Procedural(doc) => load::open(Arc::new(doc), session, &[])?,
+            AnyDocument::Document(Document::Procedural(doc)) => load::open(Arc::new(doc), session, &[], read.knowledge, None)?,
+            // ADR 18.12.26d D1: a procedural run of the base, with the whole document beside it.
+            AnyDocument::Adaptive(doc) => load::open(Arc::new(doc.base.clone()), session, &[], read.knowledge, Some(Arc::new(doc)))?,
         };
         warnings.iter().for_each(|warning| self.shared.diag.warn(TARGET, warning.to_string()));
         let id = self.shared.ids.next();
-        let Opened { dialogue, steps, plan } = opened;
+        let Opened { dialogue, steps: started, plan } = opened;
+        let steps = read.steps.into_iter().chain(started).collect();
         lock(&self.shared.dialogues.map).insert(id, dialogue);
         emit(&self.shared, id, steps);
         plan.into_iter().for_each(|body| procedural::plan::spawn(&self.shared, id, body));
@@ -150,7 +159,7 @@ impl Embed {
             };
             graph.set_fact(key, value).map_err(invalid)?;
             let here = d.here();
-            Ok(if d.turn.is_none() { d.settle(&here, Vec::new(), false) } else { (Vec::new(), None) })
+            Ok(if d.turn.is_none() { d.settle(&here, Vec::new(), None) } else { (Vec::new(), None) })
         })?;
         emit(&self.shared, dialogue, steps);
         plan.into_iter().for_each(|body| procedural::plan::spawn(&self.shared, dialogue, body));

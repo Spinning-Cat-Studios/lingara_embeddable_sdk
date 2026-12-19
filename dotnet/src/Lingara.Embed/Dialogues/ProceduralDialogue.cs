@@ -20,17 +20,21 @@ namespace Lingara.Embed.Dialogues
         public IReadOnlyList<DialogueNpc> Npcs => b.Cast.Npcs;
 
         /// <summary>JCS over the normal form: no whitespace, no trailing newline.</summary>
-        public string ToCanonicalJson() => CanonicalJson.Write(Tree());
+        public string ToCanonicalJson() => CanonicalJson.Write(Tree(b, "procedural"));
 
-        private JsonValue Tree()
+        /// <summary>
+        /// The tree for <paramref name="b"/> as <paramref name="kind"/>: <c>procedural</c> here, <c>adaptive</c> for
+        /// <see cref="AdaptiveDialogue"/>, which adds its own member (ADR 18.12.26e §2).
+        /// </summary>
+        internal static JsonValue Tree(ProceduralBuilder b, string kind)
         {
             var cast = b.Cast;
-            // The write rule's procedural half (ADR 18.12.26a §8): v3 with a knowledge member, else v2.
-            var schema = cast.KnowledgeValue != null ? "dialogue.v3" : "dialogue.v2";
-            var root = Obj(("schema", Str(schema)), ("kind", Str("procedural")), ("id", Str(cast.Id)),
+            // The write rule (ADR 18.12.26a §1, §8; 18.12.26e §4): v3 for the adaptive kind or a knowledge member, else v2.
+            var schema = kind == "adaptive" || cast.KnowledgeValue != null ? "dialogue.v3" : "dialogue.v2";
+            var root = Obj(("schema", Str(schema)), ("kind", Str(kind)), ("id", Str(cast.Id)),
                 ("pedagogy", Str(cast.PedagogyValue == Pedagogy.None ? "none" : "subtle")),
                 ("npcs", Arr(cast.Npcs.Select(CanonicalJson.NpcTree))), ("facts", Arr(cast.Facts.Select(CanonicalJson.FactTree))),
-                ("endings", Arr(cast.Endings.Select(CanonicalJson.EndingTree))), ("procedural", Spec()));
+                ("endings", Arr(cast.Endings.Select(CanonicalJson.EndingTree))), ("procedural", Spec(b)));
             Opt(root, "title", cast.TitleText);
             if (cast.KnowledgeValue != null)
             {
@@ -40,7 +44,7 @@ namespace Lingara.Embed.Dialogues
             return root;
         }
 
-        private JsonValue Spec()
+        private static JsonValue Spec(ProceduralBuilder b)
         {
             var (planDepth, sketchDepth, maxNodes) = b.HorizonValue;
             var spec = Obj(("premise", Str(b.Premise)), ("disclosable", Arr(b.DisclosableKeys.Select(Str))),
@@ -118,20 +122,20 @@ namespace Lingara.Embed.Dialogues
             }
         }
 
-        private static void Add(JsonValue o, string key, JsonValue value) => o.Members.Add(new KeyValuePair<string, JsonValue>(key, value));
+        internal static void Add(JsonValue o, string key, JsonValue value) => o.Members.Add(new KeyValuePair<string, JsonValue>(key, value));
 
-        private static JsonValue Str(string s) => new JsonValue(JsonKind.String, s);
+        internal static JsonValue Str(string s) => new JsonValue(JsonKind.String, s);
 
-        private static JsonValue Num(double x) => new JsonValue(JsonKind.Number, x.ToString("R", System.Globalization.CultureInfo.InvariantCulture));
+        internal static JsonValue Num(double x) => new JsonValue(JsonKind.Number, x.ToString("R", System.Globalization.CultureInfo.InvariantCulture));
 
-        private static JsonValue Arr(IEnumerable<JsonValue> items)
+        internal static JsonValue Arr(IEnumerable<JsonValue> items)
         {
             var a = new JsonValue(JsonKind.Array);
             a.Items.AddRange(items);
             return a;
         }
 
-        private static JsonValue Obj(params (string Key, JsonValue Value)[] members)
+        internal static JsonValue Obj(params (string Key, JsonValue Value)[] members)
         {
             var o = new JsonValue(JsonKind.Object);
             o.Members.AddRange(members.Select(m => new KeyValuePair<string, JsonValue>(m.Key, m.Value)));

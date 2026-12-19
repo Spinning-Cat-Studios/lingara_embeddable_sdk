@@ -64,7 +64,10 @@ fn dependencies_and_default_features_are_d1s() {
     let features = manifest["features"].as_table().unwrap();
     assert_eq!(features["default"].as_array().unwrap(), &[toml::Value::from("rustls")]);
     assert_eq!(features["schema"].as_array().unwrap(), &[toml::Value::from("dep:schemars"), toml::Value::from("lingara-dialogue-ir/schema")]);
-    assert!(features.keys().all(|k| ["default", "rustls", "native-tls", "schema", "server"].contains(&k.as_str())), "the server half is V1's feature, not a default");
+    let known = ["default", "rustls", "native-tls", "schema", "server", "knowledge"];
+    assert!(features.keys().all(|k| known.contains(&k.as_str())), "the server half is V1's feature, not a default");
+    // ADR 18.12.26h §2: the reader is opt-in here; the prebuilt wrappers default it on.
+    assert_eq!(features["knowledge"].as_array().unwrap(), &[toml::Value::from("dep:rusqlite")]);
     assert_eq!(features["server"].as_array().map(Vec::len), Some(0), "the server feature enables nothing (1.10.26af AC27)");
 }
 

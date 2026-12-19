@@ -835,6 +835,14 @@
           },
           "type": "array"
         },
+        "knowledge_dir": {
+          "default": null,
+          "description": "Where a dialogue's `knowledge` file is read from (ADR 18.12.26h §8):\nan absolute path to a directory the process can read. Unset, such a\ndialogue runs as one without the member and says `no_directory`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "log_level": {
           "$ref": "#/$defs/LogLevel",
           "default": "warn"
@@ -1204,6 +1212,36 @@
           "type": "object"
         },
         {
+          "description": "An adaptive run's agenda moved past its threshold on a finished turn (ADR 18.12.26d D7):\nthe drive ids it wants now, best first, and how the shift was served. After any `DialoguePlanned` of the same turn.",
+          "properties": {
+            "agenda": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "dialogue": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "plan": {
+              "$ref": "#/$defs/ShiftPlan"
+            },
+            "type": {
+              "const": "dialogue_shifted",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "dialogue",
+            "agenda",
+            "plan"
+          ],
+          "type": "object"
+        },
+        {
           "description": "A stored dialogue's revision `rev` is loaded; `CheckpointReached { via: start }` follows.",
           "properties": {
             "dialogue": {
@@ -1252,6 +1290,45 @@
             "type",
             "dialogue",
             "error"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Once per load of a dialogue with `knowledge` (ADR 18.12.26h §6): what its file held.\n`skipped` counts the rows a `loaded` file skipped; `detail` says why a file is `invalid`.",
+          "properties": {
+            "database": {
+              "type": "string"
+            },
+            "detail": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "dialogue": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "outcome": {
+              "$ref": "#/$defs/KnowledgeOutcome"
+            },
+            "skipped": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": {
+              "const": "dialogue_knowledge",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "dialogue",
+            "database",
+            "outcome",
+            "skipped"
           ],
           "type": "object"
         },
@@ -1531,6 +1608,17 @@
         "value"
       ],
       "type": "object"
+    },
+    "KnowledgeOutcome": {
+      "description": "What a load found of its dialogue's `knowledge` file (ADR 18.12.26h §6):\nread and checked, or why the run goes on without it.",
+      "enum": [
+        "loaded",
+        "no_directory",
+        "missing",
+        "invalid",
+        "unsupported"
+      ],
+      "type": "string"
     },
     "LingaraEvent": {
       "description": "One event off the stream (D5). `data_json` is the event's raw `data`.",
@@ -2109,6 +2197,13 @@
     "ProceduralProgress": {
       "description": "A procedural run's counters (ADR 3.11.26j D9), saved beside its\nfrontier so a restore keeps its plan bound and its fresh prefixes.",
       "properties": {
+        "adaptive": {
+          "description": "An adaptive run's model, shift count and goals observed, as JSON\ntext opaque to the game, as `frontier` is (ADR 18.12.26d D2).\nOmitted for a procedural run, whose progress is unchanged.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "beats": {
           "default": 0,
           "format": "uint16",
@@ -2224,6 +2319,17 @@
         "status"
       ],
       "type": "object"
+    },
+    "ShiftPlan": {
+      "description": "How an adaptive run served a shift (ADR 18.12.26d D7), the first that\napplied: planning is off, a call was in flight, an `exhausted` or\n`crossed` plan carried the agenda, the shift budget is spent, or a\n`shift` plan was asked.",
+      "enum": [
+        "off",
+        "in_flight",
+        "carried",
+        "spent",
+        "asked"
+      ],
+      "type": "string"
     },
     "Speaker": {
       "enum": [

@@ -21,7 +21,7 @@
 # started. `godot-import` and `godot-demo` call $(GODOT) directly.
 
 EK_LANGS += godot
-GODOT_TOOLCHAIN ?= 1.98.1
+GODOT_TOOLCHAIN ?= $(RUST_TOOLCHAIN)
 GODOT_CARGO := cargo +$(GODOT_TOOLCHAIN)
 GODOT_PROFILE := release-godot
 GODOT_VERSION ?= 4.5.2
@@ -31,6 +31,9 @@ GODOT_RID_PATTERN := win-x64|osx|linux-x64|android-arm64|ios-arm64
 GODOT_DEMO := godot/demo
 GODOT_SNIPPET := snippets/player/gdscript
 GDLINT ?= gdlint
+# The gdtoolkit CI installs, to the patch (ADR 18.12.26m): lint-godot refuses
+# any other, since a minor release adds rules (4.8 added max-returns).
+GDTOOLKIT_VERSION ?= 4.8.0
 # run-script.sh's bound, in seconds: about 5x the slowest real run, measured
 # (ADR 30.10.26b As built). Exported, so run-headless-demo.sh sees it too.
 GODOT_SCRIPT_TIMEOUT ?= 120
@@ -142,11 +145,7 @@ godot-import: godot-demo-addon
 ## The crate's tests, gdlint, the snippet's regions, the dialogue builder, and --check-only over the snippet.
 test-godot: godot-import
 	$(GODOT_CARGO) test -p lingara_godot
-	@# gdlint reads gdlintrc from its cwd upward, never beside the files, so
-	@# it runs in godot/ to see godot/.gdlintrc (from the root it lints at
-	@# gdtoolkit's defaults).
-	cd godot && $(GDLINT) $(CURDIR)/$(GODOT_ADDON) $(CURDIR)/$(GODOT_DEMO)/*.gd $(CURDIR)/$(GODOT_DEMO)/tests \
-	  $(CURDIR)/$(GODOT_SNIPPET)/lingara_snippet.gd
+	@$(MAKE) -s --no-print-directory lint-godot
 	@# The runner's own contract first: a broken runner fails here, by name,
 	@# rather than passing the tests below through.
 	@$(MAKE) -s --no-print-directory check-godot-run-script GODOT="$(GODOT)"
@@ -182,8 +181,18 @@ help-godot:
 	@echo "  make check-godot-addon-zip    - The zip's rules, over a fixture"
 	@echo "  make check-godot-run-script   - run-script.sh's contract, over a fixture"
 	@echo "  make test-godot               - Crate tests, gdlint, the snippet's regions and parse"
+	@echo "  make lint-godot               - gdlint alone, at GDTOOLKIT_VERSION, no Godot"
 	@echo "  make conformance-ek-godot     - Every EK case through LingaraEmbed"
 	@echo "  make godot-headless           - The demo's headless test"
 	@echo "  make godot-demo               - The demo in the editor"
 
 HELP_SECTIONS += godot
+
+## gdlint alone, at GDTOOLKIT_VERSION: test-godot's lint without Godot, for
+## release-precheck (ADR 18.12.26m). gdlint reads gdlintrc from its cwd
+## upward, never beside the files, so it runs in godot/ to see
+## godot/.gdlintrc (from the root it lints at gdtoolkit's defaults).
+.PHONY: lint-godot
+lint-godot:
+	bash tools/release/check-toolchain-pins.sh --gdlint "$(GDLINT)" "$(GDTOOLKIT_VERSION)"
+	cd godot && $(GDLINT) $(CURDIR)/$(GODOT_ADDON) $(CURDIR)/$(GODOT_DEMO)/*.gd $(CURDIR)/$(GODOT_DEMO)/tests $(CURDIR)/$(GODOT_SNIPPET)/lingara_snippet.gd

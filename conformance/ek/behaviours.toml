@@ -56,3 +56,11 @@ title = "An update notice is said once per handle: the first token carrying upda
 [[behaviour]]
 id = "EK14"
 title = "A procedural run plans only at start, on a crossing or on exhaustion, sends no fact values, re-checks every fragment, and never lets a plan fail a turn: a kept start walks the seed, a refused or stale fragment keeps the frontier, a turn carries the expansion's checkpoint and the stance, a plan landing mid-turn waits for done, and the stall rule ends a run with no road"
+
+[[behaviour]]
+id = "EK15"
+title = "An adaptive run plans as a procedural run does, plus a shift under budget, and every plan carries the agenda: a turn that offers edges carries the open topics and one that offers none carries no topics; a topic that moves the agenda past the threshold asks one shift plan from the current beat and dialogue_shifted says asked; a crossing at the same turn asks crossed and says carried; a shift while a plan is in flight asks nothing and says in_flight; a spent budget says spent; a dark planner walks the seed and says off"
+
+[[behaviour]]
+id = "EK16"
+title = "A dialogue with knowledge runs as today when its file cannot be read, and says so once: a load of a dialogue.v3 document with knowledge and no knowledge_dir emits one dialogue_knowledge with outcome no_directory before the first checkpoint_reached, and its turn sends each may_disclose key's default"

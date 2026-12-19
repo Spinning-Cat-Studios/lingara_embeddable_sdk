@@ -40,9 +40,13 @@ fn expected(event: &Value) -> (&'static str, Vec<&'static str>) {
         "dialogue_ended" if event.get("trace").is_some() => ("dialogue_traced", vec!["int", "array"]),
         "dialogue_ended" => ("dialogue_ended", vec!["int", "str", "str", "str"]),
         "dialogue_planned" => ("dialogue_planned", vec!["int", "str", "array", "str"]),
+        // 18.12.26d AC25: (dialogue, agenda, plan).
+        "dialogue_shifted" => ("dialogue_shifted", vec!["int", "array", "str"]),
         // 28.10.26i AC8
         "dialogue_loaded" => ("dialogue_loaded", vec!["int", "str", "int"]),
         "dialogue_load_failed" => ("dialogue_load_failed", vec!["int", "obj"]),
+        // 18.12.26h AC17: (dialogue, database, outcome, skipped, detail).
+        "dialogue_knowledge" => ("dialogue_knowledge", vec!["int", "str", "str", "int", "str"]),
         // 30.10.26p AC7: (latest, deprecated, message).
         "update_available" => ("update_available", vec!["str", "bool", "str"]),
         _ => match event["update"]["type"].as_str().unwrap_or_default() {
@@ -299,4 +303,57 @@ fn config_names_the_kit_and_tokens_pick_their_source() {
     assert_eq!(tokens.source("https://game.example/t")["type"], "http");
     assert!(matches!(tokens.set_endpoint(false, "https://game.example/s", json!({ "cookie": "x" })), Ok(crate::token::Endpoint::Kept)));
     assert_eq!(tokens.source("https://game.example/t")["url"], "https://game.example/s", "the kept endpoint wins");
+}
+
+/// A file system that records its copies and globalizes `user://` under `/home/u/`.
+#[derive(Default)]
+struct FakeFiles {
+    listing: Option<Vec<String>>,
+    copied: std::cell::RefCell<Vec<(String, String)>>,
+}
+
+impl crate::knowledge::Files for FakeFiles {
+    fn list(&self, _dir: &str) -> Option<Vec<String>> {
+        self.listing.clone()
+    }
+    fn make_dir(&self, _dir: &str) -> bool {
+        true
+    }
+    fn copy(&self, from: &str, to: &str) -> bool {
+        self.copied.borrow_mut().push((from.into(), to.into()));
+        true
+    }
+    fn globalize(&self, path: &str) -> String {
+        path.replace("user://", "/home/u/")
+    }
+}
+
+/// 18.12.26h AC17: the property reaches K1's config; a `res://` folder
+/// resolves to an absolute copy under `user://`, `*.sqlite` only; `user://`
+/// is globalized and empty is none; the event reaches `dialogue_knowledge`,
+/// no detail being "".
+// 18.12.26h AC17
+#[test]
+fn knowledge_dir_reaches_the_config_and_the_event_its_signal() {
+    use crate::knowledge::{COPY_DIR, directory};
+    let files = FakeFiles { listing: Some(vec!["gate.knowledge.sqlite".into(), "gate.knowledge.sqlite.import".into(), "notes.txt".into()]), ..FakeFiles::default() };
+    let resolved = directory(&files, "res://knowledge/");
+    assert_eq!(resolved.dir, "/home/u/lingara/knowledge");
+    assert!(resolved.problems.is_empty(), "{:?}", resolved.problems);
+    assert_eq!(*files.copied.borrow(), [("res://knowledge/gate.knowledge.sqlite".to_owned(), format!("{COPY_DIR}/gate.knowledge.sqlite"))]);
+    let missing = directory(&FakeFiles::default(), "res://nowhere");
+    assert_eq!((missing.dir.as_str(), missing.problems.len()), ("/home/u/lingara/knowledge", 1), "a folder that cannot be opened still names the copy");
+    assert_eq!(directory(&files, "user://db").dir, "/home/u/db");
+    assert_eq!(directory(&files, "/opt/game/db").dir, "/opt/game/db");
+    assert_eq!(directory(&files, "  ").dir, "", "empty is none");
+
+    let config = Props { knowledge_dir: resolved.dir, ..Props::default() }.config(json!({ "type": "poll" })).unwrap();
+    assert_eq!(config.knowledge_dir.as_deref(), Some("/home/u/lingara/knowledge"));
+    assert_eq!(Props::default().config(json!({ "type": "poll" })).unwrap().knowledge_dir, None);
+    let owned = Props { extra_config: json!({ "knowledge_dir": "/x" }), ..Props::default() };
+    assert_eq!(owned.config(json!({ "type": "poll" })).unwrap_err().kind, lingara_embed::ErrorKind::Config, "a property owns it");
+
+    let event = EmbedEvent::DialogueKnowledge { dialogue: 4, database: "gate.knowledge.sqlite".into(), outcome: lingara_embed::KnowledgeOutcome::NoDirectory, skipped: 0, detail: None };
+    let calls = signals_for(&event, &mut Finished::default());
+    assert_eq!(calls[1], SignalCall::new("dialogue_knowledge", vec![4.into(), "gate.knowledge.sqlite".into(), "no_directory".into(), 0.into(), "".into()]));
 }

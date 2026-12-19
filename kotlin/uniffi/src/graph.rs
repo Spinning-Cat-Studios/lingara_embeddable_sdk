@@ -60,8 +60,16 @@ word! {
     /// Why a run kept its frontier.
     pub enum PlanKeptReason { Stale, Rejected, Unavailable, Timeout, Unparseable }
 
+    /// What an adaptive run's planner was doing when its agenda moved
+    /// (ADR 18.12.26d D7): the first that holds.
+    pub enum ShiftPlan { Off, InFlight, Carried, Spent, Asked }
+
     /// The five beat templates a procedural dialogue composes.
     pub enum AtomKind { Open, Elicit, Reveal, Practise, Close }
+
+    /// What a load found of its dialogue's `knowledge` file (ADR 18.12.26h §6):
+    /// read and checked, or why the run goes on without it.
+    pub enum KnowledgeOutcome { Loaded, NoDirectory, Missing, Invalid, Unsupported }
 }
 
 /// A dialogue document of either kind in the crate's canonical form (ADR
@@ -70,6 +78,14 @@ word! {
 #[uniffi::export]
 pub fn canonical_dialogue(ir_json: String) -> Result<String, EmbedException> {
     let value: Value = serde_json::from_str(&ir_json).map_err(|e| crate::convert::invalid("ir_json", e))?;
+    // The third kind, adaptive (ADR 18.12.26e §7): read by its own walk, which
+    // reads and does not validate, as `document_from_value` does for the other
+    // two; `dialogueValidate` owns every rule. The doc line above stays as it
+    // is, because editing it would move this export's checksum.
+    if value.get("kind").and_then(Value::as_str) == Some("adaptive") {
+        let doc = lingara_embed::dialogue_ir::adaptive_from_value(&value).map_err(|e| crate::convert::invalid("ir_json", e))?;
+        return Ok(doc.to_canonical_json());
+    }
     let doc = lingara_embed::dialogue_ir::document_from_value(&value).map_err(|e| crate::convert::invalid("ir_json", e))?;
     Ok(doc.to_canonical_json())
 }
@@ -162,6 +178,11 @@ record! {
         pub turns: i32,
         #[serde(default)]
         pub since_crossing: i32,
+        /// An adaptive run's model, shifts and met topics (ADR 18.12.26d D9):
+        /// opaque text, restored as written.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[uniffi(default = None)]
+        pub adaptive: Option<String>,
     }
 
     /// A procedural run's half of a snapshot: `GraphSession`'s `frontier` and

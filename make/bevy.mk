@@ -12,7 +12,7 @@
 # the named toolchain; locally it must be in the rustup home on PATH.
 
 EK_LANGS += bevy
-BEVY_TOOLCHAIN ?= 1.98.1
+BEVY_TOOLCHAIN ?= $(RUST_TOOLCHAIN)
 BEVY_CARGO := cargo +$(BEVY_TOOLCHAIN)
 CONFORMANCE_HARNESS_ek_bevy := $(BEVY_CARGO) run -q -p bevy-lingara-ek-harness
 

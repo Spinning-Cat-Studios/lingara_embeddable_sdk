@@ -1,6 +1,7 @@
 package com.getlingara.embed.java;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
@@ -8,6 +9,7 @@ import com.getlingara.embed.EmbedEvent;
 import com.getlingara.embed.ErrorKind;
 import com.getlingara.embed.PracticePhase;
 import com.getlingara.embed.PracticeSource;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -79,5 +81,21 @@ class LingaraEmbedJavaTest {
       String verdict = serve.post("finish", CASE);
       assertTrue(verdict.contains("\"pass\""), verdict);
     }
+  }
+
+  // 18.12.26h AC16
+  // The builder sets knowledge_dir as an absolute path, a relative one made absolute against the
+  // working directory, and leaves it unset (null) when not called.
+  @Test
+  void builderSetsKnowledgeDir() {
+    Path absolute = Path.of("/games/village/lingara").toAbsolutePath();
+    assertEquals(
+        absolute.toString(),
+        LingaraEmbedJava.builder().knowledgeDir(absolute).config().getKnowledgeDir());
+    String relative =
+        LingaraEmbedJava.builder().knowledgeDir(Path.of("lingara")).config().getKnowledgeDir();
+    assertEquals(Path.of("lingara").toAbsolutePath().toString(), relative);
+    assertTrue(Path.of(relative).isAbsolute(), relative);
+    assertNull(LingaraEmbedJava.builder().config().getKnowledgeDir());
   }
 }

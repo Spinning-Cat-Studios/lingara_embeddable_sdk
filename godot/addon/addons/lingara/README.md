@@ -161,9 +161,50 @@ places in `1e-4 ≤ |x| < 1e9`.
 the NPCs know their facts from, and the most facts it fills in one turn
 (1–16); a third argument, `"rank"` (the default) or `"disclose"`, says which
 keys a turn fills first. The dialogue is then `dialogue.v3`. The name is a
-lower-case file name, never a path, and the core checks it at load. No kit
-reads the database yet: in this release the member loads and is ignored
-(embed ADR 18.12.26a).
+lower-case file name, never a path, and the core checks it at load. Where the
+file is read from is the node's `knowledge_dir` (below).
+
+## Knowledge
+
+Set `knowledge_dir` on the `Lingara` node to the folder your `knowledge.v1`
+databases live in, before `start()`: in code with `lingara/autostart` false,
+or as a `lingara/knowledge_dir` project setting, which the node takes as its
+default. Each dialogue's `knowledge.database` names one file in that folder.
+
+| `knowledge_dir` | What `start()` does |
+|---|---|
+| `res://…` | Copies every `*.sqlite` directly in the folder to `user://lingara/knowledge/`, overwriting an older copy, and reads that copy. An exported game's `res://` is inside its `.pck`, which SQLite cannot open |
+| `user://…` | Reads it in place |
+| an absolute path | Reads it in place |
+| empty (the default) | No folder: a dialogue with `knowledge` runs as one without it |
+
+**Export filter.** Godot exports only the files it imports. Add `*.sqlite` to
+the export preset's **Filters to export non-resource files/folders**
+(Resources tab), or the folder is empty in the exported game and every
+dialogue says `missing`.
+
+The core opens the file read-only, once per load, and never writes or
+creates it. A dialogue whose file cannot be used is never stopped: it runs as
+one without `knowledge`, every governed key sending its `default`. Either way
+each load of a dialogue with `knowledge` emits, once,
+`dialogue_knowledge(dialogue, database, outcome, skipped, detail)`:
+
+| `outcome` | When |
+|---|---|
+| `loaded` | the file was read; `skipped` counts the rows the core skipped (the first eight are logged at `warn`) |
+| `no_directory` | `knowledge_dir` is empty |
+| `missing` | no file of that name in the folder |
+| `invalid` | the file is not a usable `knowledge.v1` database; `detail` says why |
+| `unsupported` | this build has no knowledge reader |
+
+`detail` is `""` unless the outcome is `invalid`. A folder `start()` could not
+read or copy is a warning in the editor's output.
+
+### What knowledge adds
+
+Not measured yet: `tools/knowledge-size/measure.sh godot <rid>` prints what the
+reader adds to the GDExtension per rid (ADR 18.12.26h §9). The figures, each
+with its rid, version and date, land here once it has run.
 
 ## Practice
 

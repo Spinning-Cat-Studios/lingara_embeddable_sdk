@@ -107,4 +107,9 @@ pub struct EmbedConfig {
     #[uniffi(default = None)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub embed_version: Option<String>,
+    /// Where a dialogue's `knowledge` file is read from (ADR 18.12.26h §8):
+    /// an absolute path to a directory the process can read.
+    #[uniffi(default = None)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub knowledge_dir: Option<String>,
 }

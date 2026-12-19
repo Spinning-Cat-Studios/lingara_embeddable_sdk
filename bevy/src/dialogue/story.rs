@@ -2,12 +2,13 @@
 //! D10): each K1 event onto the entity's transcript and out as a typed
 //! Message. `frame.rs` routes them here through `dialogue::`.
 
+use bevy::ecs::entity::Entity;
 use bevy::ecs::world::World;
-use lingara_embed::{CrossedVia, DialogueId, EmbedError, PlanKeptReason, PlanOutcome, TracedBeat};
+use lingara_embed::{CrossedVia, DialogueId, EmbedError, PlanKeptReason, PlanOutcome, ShiftPlan, TracedBeat};
 
 use super::NpcTranscript;
 use crate::frame::Routes;
-use crate::messages::{CheckpointReached, DialogueEnded, DialogueLoadFailed, DialogueLoaded, DialoguePlanned};
+use crate::messages::{CheckpointReached, DialogueEnded, DialogueKnowledge, DialogueLoadFailed, DialogueLoaded, DialoguePlanned, DialogueShifted};
 
 /// K1's `CheckpointReached`, onto the transcript and out as a Message.
 pub(crate) fn on_checkpoint(world: &mut World, dialogue: DialogueId, checkpoint: String, edge: Option<String>, via: CrossedVia) {
@@ -35,10 +36,25 @@ pub(crate) fn on_planned(world: &mut World, dialogue: DialogueId, outcome: PlanO
     world.write_message(DialoguePlanned { entity, outcome, checkpoints, reason });
 }
 
+/// An adaptive NPC's agenda moved (ADR 18.12.26d D7), out as a Message on
+/// its entity.
+pub(crate) fn on_shifted(world: &mut World, dialogue: DialogueId, agenda: Vec<String>, plan: ShiftPlan) {
+    let Some(&entity) = world.resource::<Routes>().dialogues.get(&dialogue) else { return };
+    world.write_message(DialogueShifted { entity, agenda, plan });
+}
+
 /// K1's `DialogueLoaded` for a stored dialogue, out as a Message.
 pub(crate) fn on_loaded(world: &mut World, dialogue: DialogueId, dialogue_id: String, rev: u64) {
     let Some(&entity) = world.resource::<Routes>().dialogues.get(&dialogue) else { return };
     world.write_message(DialogueLoaded { entity, dialogue_id, rev });
+}
+
+/// K1's `DialogueKnowledge` (ADR 18.12.26h §11), out as a Message on the
+/// NPC's entity. `knowledge` builds it once the entity is known, so the
+/// event's five fields pass through without five parameters.
+pub(crate) fn on_knowledge(world: &mut World, dialogue: DialogueId, knowledge: impl FnOnce(Entity) -> DialogueKnowledge) {
+    let Some(&entity) = world.resource::<Routes>().dialogues.get(&dialogue) else { return };
+    world.write_message(knowledge(entity));
 }
 
 /// K1's `DialogueLoadFailed`: the core has dropped the id, so the route goes

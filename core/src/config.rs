@@ -59,6 +59,10 @@ pub struct EmbedConfig {
     /// (`MAJOR.MINOR.PATCH`), sent to the token endpoint as
     /// `Lingara-Embed-Version` (ADR 30.10.26p D1). Never sent to Lingara.
     pub embed_version: Option<String>,
+    /// Where a dialogue's `knowledge` file is read from (ADR 18.12.26h §8):
+    /// an absolute path to a directory the process can read. Unset, such a
+    /// dialogue runs as one without the member and says `no_directory`.
+    pub knowledge_dir: Option<String>,
 }
 
 impl Default for EmbedConfig {
@@ -76,6 +80,7 @@ impl Default for EmbedConfig {
             log_level: LogLevel::Warn,
             user_agent_suffix: None,
             embed_version: None,
+            knowledge_dir: None,
         }
     }
 }
@@ -105,6 +110,15 @@ pub(crate) fn check_embed_version(version: &str) -> Result<(), EmbedError> {
     Err(config_error("embed_version must be MAJOR.MINOR.PATCH (no leading zeros, no `v`, at most 20 characters)"))
 }
 
+/// ADR 18.12.26h §8: absolute, so the directory never depends on the
+/// process's working directory. The core never creates it.
+fn check_knowledge_dir(dir: &str) -> Result<(), EmbedError> {
+    if dir.is_empty() || !std::path::Path::new(dir).is_absolute() {
+        return Err(config_error("knowledge_dir must be an absolute path to a directory"));
+    }
+    Ok(())
+}
+
 impl EmbedConfig {
     /// D9's `Config` cases, checked before `start` spawns anything.
     pub fn validate(&self) -> Result<(), EmbedError> {
@@ -117,6 +131,9 @@ impl EmbedConfig {
         }
         if let Some(version) = &self.embed_version {
             check_embed_version(version)?;
+        }
+        if let Some(dir) = &self.knowledge_dir {
+            check_knowledge_dir(dir)?;
         }
         if self.queue_capacity == 0 {
             return Err(config_error("queue_capacity must be at least 1"));

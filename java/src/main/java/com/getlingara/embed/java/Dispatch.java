@@ -41,7 +41,11 @@ final class Dispatch {
   }
 
   private static <R> R last(EmbedEvent event, EmbedEventVisitor<R> visitor) {
-    if (event instanceof EmbedEvent.Error e) {
+    if (event instanceof EmbedEvent.DialogueKnowledge e) {
+      return visitor.dialogueKnowledge(e);
+    } else if (event instanceof EmbedEvent.DialogueShifted e) {
+      return visitor.dialogueShifted(e);
+    } else if (event instanceof EmbedEvent.Error e) {
       return visitor.error(e);
     } else if (event instanceof EmbedEvent.Log e) {
       return visitor.log(e);

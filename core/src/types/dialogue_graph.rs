@@ -147,6 +147,11 @@ data! {
         pub turns: u16,
         #[serde(default)]
         pub since_crossing: u16,
+        /// An adaptive run's model, shift count and goals observed, as JSON
+        /// text opaque to the game, as `frontier` is (ADR 18.12.26d D2).
+        /// Omitted for a procedural run, whose progress is unchanged.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub adaptive: Option<String>,
     }
 
     /// A procedural run's half of a snapshot: fed back as `GraphSession`'s
@@ -182,6 +187,16 @@ word! {
     /// Why a run kept its frontier (D5): the answer was stale or refused here,
     /// or the server's own reason, or the call failed or timed out.
     pub enum PlanKeptReason { Stale, Rejected, Unavailable, Timeout, Unparseable }
+
+    /// How an adaptive run served a shift (ADR 18.12.26d D7), the first that
+    /// applied: planning is off, a call was in flight, an `exhausted` or
+    /// `crossed` plan carried the agenda, the shift budget is spent, or a
+    /// `shift` plan was asked.
+    pub enum ShiftPlan { Off, InFlight, Carried, Spent, Asked }
+
+    /// What a load found of its dialogue's `knowledge` file (ADR 18.12.26h §6):
+    /// read and checked, or why the run goes on without it.
+    pub enum KnowledgeOutcome { Loaded, NoDirectory, Missing, Invalid, Unsupported }
 }
 
 /// The ending a story reaches when the game closes it unfinished. Every other

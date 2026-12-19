@@ -1,0 +1,826 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://getlingara.com/schemas/dialogue.v3.schema.json",
+  "title": "dialogue.v3",
+  "description": "A Lingara dialogue of any kind (Backend ADR 18.12.26c, embed ADR 18.12.26b). dialogue.v3 is dialogue.v2 plus a third kind, `adaptive`: a procedural document (the same `procedural` box) whose NPC weighs the `drives` under `adaptive`, each naming one goal or one topic of the same document with a weight from 0 to 1. Any kind may also carry `knowledge` (Backend ADR 18.12.26i, embed ADR 18.12.26a): a reference, by file name, to a local knowledge.v1 database the game ships; Lingara stores and exports the reference and never the file. An adaptive document, or one with `knowledge`, is always written and stored as dialogue.v3; a static or procedural document with nothing only v3 can say is written as dialogue.v2 (or dialogue.v1), by the write rule of the `lingara-dialogue-ir` crate. Keys beginning `x-` are ignored by every runtime; the byte cap (`x-maxBytes`) counts the canonical form, `x-` keys included. Rules this schema cannot say (v2's, and for an adaptive document: a drive's id names a goal or topic of the document, no two drives over one id, `adapt.threshold` at most min(3, drives), `adapt.budget` at most min(`procedural.termination.max_beats`, 16)) are enforced on save and on load; the `lingara-dialogue-ir` crate is the authority for them.",
+  "type": "object",
+  "required": [
+    "schema",
+    "id",
+    "npcs",
+    "endings"
+  ],
+  "additionalProperties": false,
+  "patternProperties": {
+    "^x-": {}
+  },
+  "x-maxBytes": 131072,
+  "properties": {
+    "schema": {
+      "const": "dialogue.v3"
+    },
+    "kind": {
+      "enum": [
+        "static",
+        "procedural",
+        "adaptive"
+      ],
+      "default": "static"
+    },
+    "id": {
+      "$ref": "#/$defs/id"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "pedagogy": {
+      "enum": [
+        "subtle",
+        "none"
+      ],
+      "default": "subtle"
+    },
+    "npcs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/npc"
+      },
+      "minItems": 1,
+      "maxItems": 8
+    },
+    "facts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/fact"
+      },
+      "maxItems": 32,
+      "default": []
+    },
+    "endings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ending"
+      },
+      "minItems": 1,
+      "maxItems": 8
+    },
+    "start": {
+      "$ref": "#/$defs/id"
+    },
+    "checkpoints": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/checkpoint"
+      },
+      "minItems": 1,
+      "maxItems": 64
+    },
+    "procedural": {
+      "$ref": "#/$defs/procedural"
+    },
+    "adaptive": {
+      "$ref": "#/$defs/adaptive"
+    },
+    "knowledge": {
+      "$ref": "#/$defs/knowledge"
+    }
+  },
+  "oneOf": [
+    {
+      "properties": {
+        "kind": {
+          "const": "static"
+        }
+      },
+      "required": [
+        "start",
+        "checkpoints"
+      ],
+      "not": {
+        "anyOf": [
+          {
+            "required": [
+              "procedural"
+            ]
+          },
+          {
+            "required": [
+              "adaptive"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "procedural"
+        }
+      },
+      "required": [
+        "kind",
+        "procedural"
+      ],
+      "not": {
+        "anyOf": [
+          {
+            "required": [
+              "start"
+            ]
+          },
+          {
+            "required": [
+              "checkpoints"
+            ]
+          },
+          {
+            "required": [
+              "adaptive"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "adaptive"
+        }
+      },
+      "required": [
+        "kind",
+        "procedural",
+        "adaptive"
+      ],
+      "not": {
+        "anyOf": [
+          {
+            "required": [
+              "start"
+            ]
+          },
+          {
+            "required": [
+              "checkpoints"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,47}$",
+      "maxLength": 48
+    },
+    "ending": {
+      "type": "object",
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/id"
+            },
+            {
+              "not": {
+                "const": "abandoned"
+              }
+            }
+          ]
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        }
+      }
+    },
+    "disposition": {
+      "type": "object",
+      "required": [
+        "suggestibility",
+        "initiative"
+      ],
+      "additionalProperties": false,
+      "description": "The NPC's steering stance. suggestibility: how readily it follows the player off its goal; initiative: how hard it drives toward it (0.9 and above railroads). Each 0 to 1.",
+      "properties": {
+        "suggestibility": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "initiative": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "npc": {
+      "type": "object",
+      "required": [
+        "id",
+        "name"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "persona": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "languages": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/language"
+          },
+          "minItems": 1,
+          "maxItems": 8
+        },
+        "disposition": {
+          "$ref": "#/$defs/disposition"
+        }
+      }
+    },
+    "language": {
+      "type": "object",
+      "required": [
+        "code",
+        "speaking",
+        "comprehension"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string",
+          "maxLength": 16,
+          "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8}){0,2}$"
+        },
+        "speaking": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9
+        },
+        "comprehension": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9
+        }
+      }
+    },
+    "fact": {
+      "type": "object",
+      "required": [
+        "key",
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/id"
+        },
+        "type": {
+          "enum": [
+            "string",
+            "number",
+            "boolean"
+          ]
+        },
+        "default": true
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "string"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "default": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "number"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "default": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "boolean"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "default": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "steer_to": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/id"
+        }
+      ],
+      "description": "An edge id of the same checkpoint that has a `when`: where the NPC drives the conversation."
+    },
+    "checkpoint": {
+      "type": "object",
+      "required": [
+        "id",
+        "goal"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/id"
+            },
+            {
+              "not": {
+                "const": "abandoned"
+              }
+            }
+          ]
+        },
+        "goal": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "may_disclose": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "maxItems": 16,
+          "uniqueItems": true,
+          "default": []
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/edge"
+          },
+          "maxItems": 8,
+          "default": []
+        },
+        "steer_to": {
+          "$ref": "#/$defs/steer_to"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        }
+      }
+    },
+    "edge": {
+      "type": "object",
+      "required": [
+        "id",
+        "to"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "to": {
+          "$ref": "#/$defs/id"
+        },
+        "predicate": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "when": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      }
+    },
+    "topic": {
+      "type": "object",
+      "required": [
+        "id",
+        "about"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "about": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "npcs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "maxItems": 8,
+          "uniqueItems": true
+        },
+        "when": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "discloses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "maxItems": 4,
+          "uniqueItems": true
+        }
+      }
+    },
+    "forbidden": {
+      "type": "object",
+      "required": [
+        "about"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "about": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "npcs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "maxItems": 8,
+          "uniqueItems": true
+        }
+      }
+    },
+    "goal": {
+      "type": "object",
+      "required": [
+        "id",
+        "describe"
+      ],
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "predicate"
+          ]
+        },
+        {
+          "required": [
+            "when"
+          ]
+        }
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "describe": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "predicate": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "when": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      }
+    },
+    "atom": {
+      "type": "object",
+      "required": [
+        "atom"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "atom": {
+          "enum": [
+            "open",
+            "elicit",
+            "reveal",
+            "practise",
+            "close"
+          ]
+        },
+        "prefer": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.5
+        }
+      }
+    },
+    "horizon": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "plan_depth": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3,
+          "default": 2
+        },
+        "sketch_depth": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 1
+        },
+        "max_nodes": {
+          "type": "integer",
+          "minimum": 3,
+          "maximum": 16,
+          "default": 10
+        }
+      }
+    },
+    "termination": {
+      "type": "object",
+      "required": [
+        "max_turns",
+        "max_beats"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "max_turns": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200
+        },
+        "max_beats": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64
+        },
+        "success": {
+          "type": "object",
+          "required": [
+            "goal",
+            "ending"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "goal": {
+              "$ref": "#/$defs/id"
+            },
+            "ending": {
+              "$ref": "#/$defs/id"
+            }
+          }
+        },
+        "stall": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "turns": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 20,
+              "default": 6
+            },
+            "ending": {
+              "allOf": [
+                {
+                  "$ref": "#/$defs/id"
+                }
+              ],
+              "default": "abandoned"
+            }
+          }
+        },
+        "on_limit": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/id"
+            }
+          ],
+          "default": "abandoned"
+        }
+      }
+    },
+    "procedural": {
+      "type": "object",
+      "required": [
+        "premise",
+        "topics",
+        "atoms",
+        "termination"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "premise": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "disclosable": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "maxItems": 16,
+          "uniqueItems": true,
+          "default": []
+        },
+        "topics": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/topic"
+          },
+          "minItems": 1,
+          "maxItems": 16
+        },
+        "forbidden": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/forbidden"
+          },
+          "maxItems": 8,
+          "default": []
+        },
+        "goals": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/goal"
+          },
+          "maxItems": 8,
+          "default": []
+        },
+        "atoms": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/atom"
+          },
+          "minItems": 2,
+          "maxItems": 5
+        },
+        "horizon": {
+          "$ref": "#/$defs/horizon"
+        },
+        "termination": {
+          "$ref": "#/$defs/termination"
+        }
+      }
+    },
+    "drive": {
+      "type": "object",
+      "description": "One weighted drive: exactly one of `goal` and `topic`, naming a goal or topic id of the same document.",
+      "additionalProperties": false,
+      "required": [
+        "weight"
+      ],
+      "properties": {
+        "goal": {
+          "$ref": "#/$defs/id"
+        },
+        "topic": {
+          "$ref": "#/$defs/id"
+        },
+        "weight": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "goal"
+          ]
+        },
+        {
+          "required": [
+            "topic"
+          ]
+        }
+      ]
+    },
+    "adapt": {
+      "type": "object",
+      "description": "When a shift re-plans, and how many times a run may. Both optional; absent and {} are one form.",
+      "additionalProperties": false,
+      "properties": {
+        "threshold": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3,
+          "description": "Agenda positions a shift must move; default min(2, drives). Its real cap is min(3, drives): the lingara-dialogue-ir crate is the authority."
+        },
+        "budget": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16,
+          "description": "Plans a run may ask on a shift; default max(1, max_beats / 4). Its real cap is min(procedural.termination.max_beats, 16): the lingara-dialogue-ir crate is the authority."
+        }
+      }
+    },
+    "adaptive": {
+      "type": "object",
+      "description": "What an adaptive NPC wants: its drives, and the bounds on re-planning.",
+      "additionalProperties": false,
+      "required": [
+        "drives"
+      ],
+      "properties": {
+        "drives": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/drive"
+          },
+          "minItems": 1,
+          "maxItems": 8
+        },
+        "adapt": {
+          "$ref": "#/$defs/adapt"
+        }
+      }
+    },
+    "knowledge": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "database",
+        "max_entries"
+      ],
+      "properties": {
+        "database": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$",
+          "description": "A file name, not a path: the game resolves it against a directory it gives the kit."
+        },
+        "max_entries": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16
+        },
+        "order": {
+          "enum": [
+            "rank",
+            "disclose"
+          ],
+          "default": "rank"
+        }
+      },
+      "description": "A local knowledge.v1 database the game ships. Lingara stores this reference only, never the file."
+    }
+  }
+}

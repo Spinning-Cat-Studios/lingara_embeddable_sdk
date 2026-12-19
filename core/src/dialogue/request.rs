@@ -52,8 +52,8 @@ pub(super) fn check_line(line: &str) -> Result<String, EmbedError> {
 /// B3's request: the config, the line, and the window as `history`; N1's
 /// profile when set; a graph's fields when there is one, a v2 graph's
 /// `npc.disposition` and `checkpoint.steer` among them (ADR 3.11.26j D7).
-/// Answers the body and the edge ids it offered.
-pub(super) fn body(d: &Dialogue, line: &str) -> (Value, Vec<String>) {
+/// Answers the body, the edge ids it offered, and the topic ids it sent.
+pub(super) fn body(d: &Dialogue, line: &str) -> (Value, Vec<String>, Vec<String>) {
     let mut npc = world::npc_json(&d.config.npc);
     if !d.config.languages.is_empty() {
         npc["languages"] = json!(d.config.languages);
@@ -73,5 +73,18 @@ pub(super) fn body(d: &Dialogue, line: &str) -> (Value, Vec<String>) {
         body["pedagogy"] = json!(pedagogy);
     }
     let sent = d.graph.as_ref().map(|g| graph::turn_fields(g, &mut body)).unwrap_or_default();
-    (body, sent)
+    let topics = topics(d, &sent, &mut body);
+    (body, sent, topics)
+}
+
+/// ADR 18.12.26d D3: an adaptive run's turn that offers edges carries
+/// `checkpoint.topics`, the open topics as `{id, about}` in spec order. A
+/// turn that offers none runs no judge (A O4) and omits it, and a procedural
+/// run never sends it. Written after `turn_fields`, because only the
+/// `Dialogue` holds the run.
+fn topics(d: &Dialogue, sent: &[String], body: &mut Value) -> Vec<String> {
+    let (Some(graph), Some(run)) = (d.graph.as_ref(), d.procedural.as_ref()) else { return Vec::new() };
+    let Some(topics) = run.turn_topics(graph).filter(|_| !sent.is_empty()) else { return Vec::new() };
+    body["checkpoint"]["topics"] = topics.iter().map(|(id, about)| json!({ "id": id, "about": about })).collect();
+    topics.into_iter().map(|(id, _)| id).collect()
 }

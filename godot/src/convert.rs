@@ -119,6 +119,12 @@ fn graph_signals(event: &EmbedEvent) -> Vec<SignalCall> {
         // A stored dialogue's load (ADR 28.10.26i D5).
         EmbedEvent::DialogueLoaded { dialogue, dialogue_id, rev } => one("dialogue_loaded", vec![Value::from(*dialogue), dialogue_id.clone().into(), Value::from(*rev)]),
         EmbedEvent::DialogueLoadFailed { dialogue, error } => one("dialogue_load_failed", vec![Value::from(*dialogue), json(error)]),
+        // ADR 18.12.26d D7: the agenda as an Array of drive ids.
+        EmbedEvent::DialogueShifted { dialogue, agenda, plan } => one("dialogue_shifted", vec![Value::from(*dialogue), json(agenda), json(plan)]),
+        // ADR 18.12.26h §11: no detail is "".
+        EmbedEvent::DialogueKnowledge { dialogue, database, outcome, skipped, detail } => {
+            one("dialogue_knowledge", vec![Value::from(*dialogue), database.clone().into(), json(outcome), Value::from(*skipped), detail.clone().unwrap_or_default().into()])
+        }
         _ => Vec::new(),
     }
 }

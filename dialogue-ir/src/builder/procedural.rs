@@ -124,20 +124,22 @@ impl Procedural {
         self
     }
 
-    pub fn termination(mut self, termination: Termination) -> Self {
-        self.doc.procedural.termination = termination.into_spec();
-        self
-    }
-
     /// The fact defaults in D2's builder range, then the crate's own
     /// procedural validation (spec rules 1–7), with its paths and rules.
     pub fn build(self) -> Result<ProceduralDialogue, IrError> {
+        let doc = self.finish()?;
+        validate_with(&Document::Procedural(doc.clone()), Strictness::Load)?;
+        Ok(doc)
+    }
+
+    /// The fact defaults resolved and the schema chosen, without validation:
+    /// the adaptive builder (ADR 18.12.26e §2) validates the whole document.
+    pub(super) fn finish(self) -> Result<ProceduralDialogue, IrError> {
         let mut doc = self.doc;
         for (i, (fact, default)) in doc.facts.iter_mut().zip(self.defaults).enumerate() {
             fact.default = default.map(|d| d.into_value(&member(&index("facts", i), "default"))).transpose()?;
         }
         doc.schema = version::procedural_schema(&doc).into();
-        validate_with(&Document::Procedural(doc.clone()), Strictness::Load)?;
         Ok(doc)
     }
 }

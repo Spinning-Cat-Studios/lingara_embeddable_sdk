@@ -25,7 +25,9 @@ jobs:
       # preinstalled SDKs this job never touches (~25 GB).
       - name: Free the runner's disk
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.98.1"
       - uses: Swatinem/rust-cache@v2
 
       - name: Vectors, conformance coverage, codegen
@@ -47,11 +49,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: "1.98.1"
           components: clippy
       - uses: dtolnay/rust-toolchain@1.87
-      - run: rustup default stable
+      - run: rustup default 1.98.1
       - uses: Swatinem/rust-cache@v2
 
       - name: clippy, tests, doctests
@@ -82,7 +85,6 @@ jobs:
         os: [ubuntu-latest, windows-latest, macos-26]
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: "1.98.1"
@@ -93,7 +95,7 @@ jobs:
       - name: Free the runner's disk
         if: runner.os == 'Linux'
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
-      - run: rustup default stable
+      - run: rustup default 1.98.1
       - uses: Swatinem/rust-cache@v2
         with:
           key: bevy
@@ -139,12 +141,11 @@ jobs:
         godot: ["4.5.2", "4.7.2"]
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: "1.98.1"
           targets: x86_64-unknown-linux-gnu
-      - run: rustup default stable
+      - run: rustup default 1.98.1
       - uses: Swatinem/rust-cache@v2
         with:
           key: godot
@@ -234,7 +235,9 @@ jobs:
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.98.1"
       - name: The newest release candidate, if it is ahead of the pin
         id: next
         run: |
@@ -266,8 +269,9 @@ jobs:
           - { target: aarch64-apple-ios, os: macos-26, ios: true }
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: "1.98.1"
           targets: ${{ matrix.target }}
       - uses: Swatinem/rust-cache@v2
         with:
@@ -316,7 +320,9 @@ jobs:
           node-version: ${{ matrix.node }}
       - run: make check-typescript test-typescript
       # The /server subpath's ES cases (ADR 1.10.26af): @lingara/api needs Node 22.
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.98.1"
         if: matrix.node == 22
       - uses: Swatinem/rust-cache@v2
         if: matrix.node == 22
@@ -329,7 +335,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.98.1"
       - uses: mlugg/setup-zig@v2
         with:
           version: 0.15.2
@@ -347,8 +355,9 @@ jobs:
         os: [ubuntu-latest, macos-26, windows-latest]
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: "1.98.1"
           components: clippy
       - uses: Swatinem/rust-cache@v2
       - uses: ilammy/msvc-dev-cmd@v1
@@ -381,8 +390,9 @@ jobs:
           - { rid: ios-arm64, os: macos-26, targets: aarch64-apple-ios }
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: "1.98.1"
           targets: ${{ matrix.targets }}
       - uses: Swatinem/rust-cache@v2
         with:
@@ -421,7 +431,9 @@ jobs:
         os: [ubuntu-latest, macos-26, windows-latest]
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.98.1"
       - uses: Swatinem/rust-cache@v2
       - uses: actions/setup-dotnet@v4
         with:
@@ -449,7 +461,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.98.1"
       - uses: Swatinem/rust-cache@v2
       - uses: actions/setup-dotnet@v4
         with:
@@ -473,7 +487,9 @@ jobs:
         os: [ubuntu-latest, macos-26, windows-latest]
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.98.1"
       - uses: Swatinem/rust-cache@v2
         with:
           key: unreal
@@ -519,8 +535,9 @@ jobs:
           - { rid: win-x64, os: windows-latest, targets: x86_64-pc-windows-msvc }
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: "1.98.1"
           targets: ${{ matrix.targets }}
       - uses: Swatinem/rust-cache@v2
         with:
@@ -572,7 +589,9 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: "1.24"
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.98.1"
       - uses: Swatinem/rust-cache@v2
       - run: go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.1.6
       - run: make check-codegen-go test-go
@@ -586,7 +605,9 @@ jobs:
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "3.3"
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.98.1"
       - uses: Swatinem/rust-cache@v2
       - run: make check-codegen-ruby test-ruby
       - run: make conformance-es-ruby
@@ -600,7 +621,9 @@ jobs:
         with:
           php-version: "8.2"
           tools: composer
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.98.1"
       - uses: Swatinem/rust-cache@v2
       - run: make check-codegen-php test-php
       - run: make conformance-es-php
@@ -614,7 +637,9 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.98.1"
       - uses: Swatinem/rust-cache@v2
       - run: make test-java-server test-kotlin-server
       - run: make conformance-es-java-server conformance-es-kotlin-server
@@ -636,8 +661,9 @@ jobs:
           - { rid: android-arm64, os: ubuntu-latest, targets: aarch64-linux-android, ndk: true }
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: "1.98.1"
           targets: ${{ matrix.targets }}
       - uses: Swatinem/rust-cache@v2
         with:
@@ -687,8 +713,9 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: "1.98.1"
           components: clippy
       - uses: Swatinem/rust-cache@v2
       - uses: actions/download-artifact@v4
@@ -721,7 +748,9 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.98.1"
       - uses: Swatinem/rust-cache@v2
       - run: make test-dotnet-server
       - run: make conformance-es-dotnet

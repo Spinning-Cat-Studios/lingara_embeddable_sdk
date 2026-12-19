@@ -14,12 +14,13 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use lingara_dialogue_ir::Document;
+use lingara_dialogue_ir::knowledge::CheckedKnowledge;
 use tokio::time::Instant;
 
 use crate::api::Exported;
 use crate::dialogue::Dialogue;
 use crate::dialogue::graph::procedural::{self, load};
-use crate::dialogue::graph::{TARGET, emit, session::open_run};
+use crate::dialogue::graph::{AnyDocument, TARGET, emit, session::open_run};
 use crate::error::{EmbedError, ErrorKind};
 use crate::limits::{DIALOGUE_ACTIVE_TTL_MS, DIALOGUE_CACHE_MAX_ENTRIES};
 use crate::shared::Shared;
@@ -46,7 +47,7 @@ pub(crate) fn store_id(raw: &str) -> Result<String, EmbedError> {
 struct Entry {
     rev: u64,
     etag: String,
-    ir: Arc<Document>,
+    ir: Arc<AnyDocument>,
     fetched_at: Instant,
     /// The cache's tick when last used: the smallest is evicted first.
     used: u64,
@@ -56,7 +57,7 @@ struct Entry {
 #[derive(Clone)]
 struct Loaded {
     rev: u64,
-    ir: Arc<Document>,
+    ir: Arc<AnyDocument>,
 }
 
 enum Plan {
@@ -81,7 +82,7 @@ pub(crate) struct DialogueCache {
 #[cfg(test)]
 impl DialogueCache {
     /// The cached IR for a store id, without touching its recency.
-    pub(crate) fn peek(&self, id: &str) -> Option<Arc<Document>> {
+    pub(crate) fn peek(&self, id: &str) -> Option<Arc<AnyDocument>> {
         lock(&self.inner).entries.get(id).map(|e| Arc::clone(&e.ir))
     }
 
@@ -183,30 +184,38 @@ pub(crate) async fn load(shared: Arc<Shared>, dialogue: DialogueId, id: String) 
 /// The run a fetched revision opens: a static graph starts at once; a
 /// procedural one waits in `loading` again, for its first plan, exactly as an
 /// inline one does (ADR 3.11.26j D1).
-fn opened(doc: &Document, session: GraphSession, held: &[(String, FactValue)]) -> Result<load::Opened, EmbedError> {
+/// It only passes on the `knowledge` `finish` read; it never reads, because
+/// it runs under the map's lock (ADR 18.12.26h §3).
+fn opened(doc: &AnyDocument, session: GraphSession, held: &[(String, FactValue)], knowledge: Option<Arc<CheckedKnowledge>>) -> Result<load::Opened, EmbedError> {
     match doc {
-        Document::Static(ir) => {
-            let (mut state, config) = open_run(Arc::new(ir.clone()), session, held)?;
+        AnyDocument::Document(Document::Static(ir)) => {
+            let (mut state, config) = open_run(Arc::new(ir.clone()), session, held, knowledge)?;
             let steps = state.start();
             Ok(load::Opened { dialogue: Dialogue::new(config, Some(state)), steps, plan: None })
         }
-        Document::Procedural(doc) => load::open(Arc::new(doc.clone()), session, held),
+        AnyDocument::Document(Document::Procedural(doc)) => load::open(Arc::new(doc.clone()), session, held, knowledge, None),
+        // ADR 18.12.26d D1: the base runs, with the whole document beside it.
+        AnyDocument::Adaptive(doc) => load::open(Arc::new(doc.base.clone()), session, held, knowledge, Some(Arc::new(doc.clone()))),
     }
 }
 
 /// Starts `dialogue` on its revision, or removes it, unless it was closed
-/// while loading. Level and scene set while loading are kept.
+/// while loading. Level and scene set while loading are kept. The revision's
+/// `knowledge` file is read first, before the map's lock is taken, so no
+/// dialogue command waits on a disk read; a dialogue closed meanwhile pays
+/// one wasted read and emits nothing (ADR 18.12.26h §3).
 async fn finish(shared: &Arc<Shared>, dialogue: DialogueId, id: &str, loaded: Result<Loaded, EmbedError>) {
+    let read = loaded.as_ref().map(|l| l.ir.read_knowledge(&*shared.knowledge)).unwrap_or_default();
     let started = {
         let mut map = lock(&shared.dialogues.map);
         let Some(d) = map.get_mut(&dialogue) else { return };
         let Some(pending) = d.pending.take() else { return };
         let mut session = pending.session;
         (session.level, session.scene) = (d.config.level, d.config.scene.clone());
-        match loaded.and_then(|l| opened(&l.ir, session, &pending.held).map(|opened| (l.rev, opened))) {
+        match loaded.and_then(|l| opened(&l.ir, session, &pending.held, read.knowledge).map(|opened| (l.rev, opened))) {
             Ok((rev, load::Opened { dialogue: run, steps, plan })) => {
                 *d = run;
-                Ok((rev, steps, plan))
+                Ok((rev, read.steps.into_iter().chain(steps).collect::<Vec<_>>(), plan))
             }
             Err(error) => {
                 map.remove(&dialogue);

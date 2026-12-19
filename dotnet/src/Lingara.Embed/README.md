@@ -90,7 +90,7 @@ client.TokenUnavailable("offline");                       // your server call fa
 | World | `SendContext` | `WorldSent` |
 | Practice | `PracticeStart`, `PracticeAnswer`, `PracticeChoose`, `PracticeReveal`, `PracticeSelfGrade`, `PracticeNext`, `PracticeFinish`, `GetPracticeSnapshot` | the new snapshot, in the call; `Practice` for I/O |
 | Dialogue | `DialogueOpen`, `DialogueSay`, `DialogueSetLevel`, `DialogueSetScene`, `DialogueCancel`, `DialogueClose`, `GetDialogueSnapshot` | `NpcTurn` (`Opened`, `Fragment`, `Finished`) |
-| Dialogue graphs | `DialogueLoad`, `DialogueSetFact`, `DialogueValidate` | `CheckpointReached`, `DialogueEnded` |
+| Dialogue graphs | `DialogueLoad`, `DialogueSetFact`, `DialogueValidate` | `CheckpointReached`, `DialogueEnded`, `DialogueKnowledge` ([Knowledge](#knowledge)) |
 
 ## Writing a dialogue
 
@@ -132,6 +132,60 @@ decimal places in `1e-4 ≤ |x| < 1e9`; set other values with `DialogueSetFact`.
 
 A demo plan must be started with `new PracticeSource.Plan { PlanId = …, Report = false }`,
 so playing it reports nothing.
+
+## Knowledge
+
+A `dialogue.v3` document may name a `knowledge` file: a SQLite database the
+core reads for the NPC's facts, by file name, from one directory you give it.
+Set `EmbedOptions.KnowledgeDirectory` to that directory's **absolute** path
+before `Create`; a relative or empty one is refused as `Config`. The core
+never creates the directory or writes in it. Left null, a dialogue with
+`knowledge` still runs, as if it named no file.
+
+**Unity.** The component in the docs takes `knowledgeFolder` (default
+`Lingara`) under `Assets/StreamingAssets`, and `knowledgeFiles`, each file's
+name. On desktop and iOS it passes `Application.streamingAssetsPath/<folder>`.
+On Android that path is inside the APK, where SQLite cannot open a file, so
+it first copies each named file with `UnityWebRequest` to
+`Application.persistentDataPath/<folder>` and passes that. List every file
+there: a file left out of `knowledgeFiles` is `Missing` on Android only.
+
+**Godot C#.** Pass a `user://` or absolute folder through
+`ProjectSettings.GlobalizePath`. A `res://` folder is inside the `.pck` once
+the game is exported, so copy its files to `user://` first (as the
+GDExtension loader does), then pass the globalized `user://` path:
+
+```csharp
+DirAccess.MakeDirRecursiveAbsolute("user://lingara/knowledge");
+DirAccess.CopyAbsolute("res://lingara/knowledge/gate.knowledge.sqlite", "user://lingara/knowledge/gate.knowledge.sqlite");
+options.KnowledgeDirectory = ProjectSettings.GlobalizePath("user://lingara/knowledge");
+```
+
+Add `*.sqlite` to the export preset's non-resource filter, or it is left out
+of the `.pck`.
+
+**The event.** Each load of a dialogue that names a file says once what
+became of it, before the first `CheckpointReached`:
+`EmbedEvent.DialogueKnowledge` with `Dialogue`, `Database` (the file name),
+`Outcome`, `Skipped` and `Detail`. It is for your log, never the player's
+screen.
+
+| `Outcome` | Means | The dialogue |
+|---|---|---|
+| `Loaded` | the file was read; `Skipped` counts malformed rows the core left out | uses the knowledge |
+| `NoDirectory` | no `KnowledgeDirectory` was set | runs as if it named no file |
+| `Missing` | no file of that name in the directory | runs as if it named no file |
+| `Invalid` | the file could not be opened or is not a knowledge database; `Detail` says why | runs as if it named no file |
+| `Unsupported` | a directory is set, but this build of the library has no reader | runs as if it named no file |
+
+A file that cannot be used never stops the player and never fails the load.
+
+### What knowledge adds
+
+Not measured yet: `tools/knowledge-size/measure.sh ffi <rid>` prints what the
+reader adds to the native library per rid, raw and deflated into the nupkg
+(ADR 18.12.26h §9). The figures, each with its rid, version and date, land
+here once it has run.
 
 ## Errors
 

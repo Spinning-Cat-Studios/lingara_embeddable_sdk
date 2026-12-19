@@ -25,9 +25,12 @@ public class ProceduralDialogue internal constructor(
     public fun canonicalJson(): String = canonicalDialogue(json)
 }
 
-/** The box a procedural dialogue is planned in. */
+/**
+ * The box a procedural dialogue is planned in. Open so [AdaptiveDialogueBuilder] writes the same text plus its own
+ * member (ADR 18.12.26e); the constructor stays internal, so nothing outside the kit subclasses it.
+ */
 @ProceduralDsl
-public class ProceduralDialogueBuilder internal constructor(
+public open class ProceduralDialogueBuilder internal constructor(
     private val id: String,
     private val premise: String,
 ) {
@@ -154,7 +157,11 @@ public class ProceduralDialogueBuilder internal constructor(
         knowledge = obj("database" to quote(database), "max_entries" to num(maxEntries), "order" to quote(order.name.lowercase()))
     }
 
-    internal fun json(): String {
+    /** The document as [kind], with [extra] (the adaptive builder's `adaptive` member) last. */
+    internal fun json(
+        kind: String = "procedural",
+        extra: Pair<String, String?>? = null,
+    ): String {
         val atomList = atoms.map { (kind, prefer) -> obj("atom" to quote(kind.name.lowercase()), "prefer" to prefer?.let(::num)) }
         val spec =
             obj(
@@ -167,10 +174,11 @@ public class ProceduralDialogueBuilder internal constructor(
                 "horizon" to horizon,
                 "termination" to termination,
             )
-        // The write rule's procedural half (ADR 18.12.26a §8): v3 with a knowledge member, else v2.
+        // The write rule (ADR 18.12.26a §1, §8; 18.12.26e §4): v3 for the adaptive kind or a knowledge member, else v2.
+        val v3 = kind == "adaptive" || knowledge != null
         return obj(
-            "schema" to quote(if (knowledge != null) "dialogue.v3" else "dialogue.v2"),
-            "kind" to quote("procedural"),
+            "schema" to quote(if (v3) "dialogue.v3" else "dialogue.v2"),
+            "kind" to quote(kind),
             "id" to quote(id),
             "title" to title?.let(::quote),
             "pedagogy" to pedagogy?.let { quote(it.name.lowercase()) },
@@ -179,6 +187,7 @@ public class ProceduralDialogueBuilder internal constructor(
             "endings" to arr(endings),
             "procedural" to spec,
             "knowledge" to knowledge,
+            extra?.first.orEmpty() to extra?.second,
         )
     }
 }

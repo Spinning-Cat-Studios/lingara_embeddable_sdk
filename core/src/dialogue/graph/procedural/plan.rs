@@ -10,6 +10,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
+use super::adapt::{Adapting, SHIFT};
 use super::termination::holds;
 use super::{ProceduralRun, Slot, beat_of};
 use crate::api::PlanAnswer;
@@ -49,20 +50,27 @@ pub(crate) enum Landed {
 }
 
 impl ProceduralRun {
-    /// D3's triggers, once per beat and one call at a time: `exhausted` wins
-    /// over `crossed`. A run with planning off, or ended, asks nothing.
+    /// The trigger that fires now, if any, and its call.
     pub(super) fn next_plan(&mut self, graph: &GraphState, window: &Window) -> Option<Value> {
-        if graph.ended() || self.plans_off || self.asked_here || !matches!(self.slot, Slot::Idle) {
+        self.trigger(graph).map(|reason| self.ask(reason, graph, window))
+    }
+
+    /// D3's triggers, one call at a time: `exhausted` wins over `crossed`,
+    /// both once per beat; an adaptive run's `shift` ranks third, exempt from
+    /// once per beat, and fires only when this settle point's step shifted
+    /// with budget left (ADR 18.12.26d D4). A run with planning off, or
+    /// ended, asks nothing.
+    pub(super) fn trigger(&self, graph: &GraphState) -> Option<&'static str> {
+        if graph.ended() || self.plans_off || !matches!(self.slot, Slot::Idle) {
             return None;
         }
-        let reason = if self.exhausted(graph) {
-            "exhausted"
-        } else if self.crossed {
-            "crossed"
-        } else {
-            return None;
-        };
-        Some(self.ask(reason, graph, window))
+        if !self.asked_here && self.exhausted(graph) {
+            return Some("exhausted");
+        }
+        if !self.asked_here && self.crossed {
+            return Some("crossed");
+        }
+        self.adaptive.as_ref().is_some_and(Adapting::may_shift).then_some(SHIFT)
     }
 
     /// The current checkpoint is a sketch, or every exit of its beat leads to one.
@@ -75,12 +83,16 @@ impl ProceduralRun {
     /// Books one call and answers its body (D4): the prefix advances whatever
     /// the answer, so a later call never reuses one. On `start`, `graph` is
     /// the seed's expansion with the session's facts set, read for its facts
-    /// alone (D1), and the body has no `current` or `frontier`.
+    /// alone (D1), and the body has no `current` or `frontier`. A `shift`
+    /// leaves once per beat as it was, and an adaptive run's every body
+    /// carries the agenda, `[]` included (ADR 18.12.26d D4, D5).
     pub(super) fn ask(&mut self, reason: &str, graph: &GraphState, window: &Window) -> Value {
         let prefix = format!("p{}", self.progress.next_prefix.max(1));
         self.progress.next_prefix = self.progress.next_prefix.max(1).saturating_add(1);
         self.progress.plans = self.progress.plans.saturating_add(1);
-        (self.asked_here, self.crossed) = (true, false);
+        if reason != SHIFT {
+            (self.asked_here, self.crossed) = (true, false);
+        }
         let open_topics = self.open_topics(graph);
         let mut body = json!({
             "document": self.document,
@@ -94,6 +106,9 @@ impl ProceduralRun {
             "beats": self.progress.beats,
             "history": window.entries(),
         });
+        if let Some(adapting) = self.adaptive.as_mut() {
+            body["agenda"] = json!(adapting.carry(reason));
+        }
         let beat = (reason != "start").then(|| beat_of(&graph.current().id).to_owned());
         if let Some(current) = &beat {
             body["current"] = json!(current);
@@ -104,7 +119,7 @@ impl ProceduralRun {
     }
 
     /// The topics whose `when` holds now and whose `npcs` admits the run NPC.
-    fn open_topics(&self, graph: &GraphState) -> Vec<String> {
+    pub(super) fn open_topics(&self, graph: &GraphState) -> Vec<String> {
         let admits = |npcs: &Option<Vec<String>>| npcs.as_ref().is_none_or(|ids| ids.contains(&self.npc));
         let open = |when: &Option<String>| when.as_deref().is_none_or(|text| holds(graph, text));
         self.doc.procedural.topics.iter().filter(|t| admits(&t.npcs) && open(&t.when)).map(|t| t.id.clone()).collect()

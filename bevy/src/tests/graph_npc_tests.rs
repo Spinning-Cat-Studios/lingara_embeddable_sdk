@@ -1,11 +1,13 @@
-//! A graph NPC (ADR 28.10.26g D6): AC11.
+//! A graph NPC (ADR 28.10.26g D6): AC11; an adaptive one (ADR 18.12.26e AC12).
 
 use bevy::app::App;
 use bevy::ecs::entity::Entity;
-use lingara_embed::dialogue_ir::build::{AtomKind, Checkpoint, Dialogue, Edge, Fact, Npc, Outcome, Procedural, Termination, Topic};
+use lingara_embed::dialogue_ir::build::{
+    Adaptive, AtomKind, Checkpoint, Dialogue, Drive, Edge, Fact, Npc, Outcome, Procedural, Termination, Topic,
+};
 use lingara_embed::dialogue_ir::procedural::ProceduralDialogue;
 use lingara_embed::dialogue_ir::{DialogueIr, Document};
-use lingara_embed::{CloseReason, Command, CrossedVia, DialogueSource, EmbedEvent, ErrorKind, FactValue, PlanKeptReason, PlanOutcome, TracedBeat};
+use lingara_embed::{CloseReason, Command, CrossedVia, DialogueSource, EmbedEvent, ErrorKind, FactValue, PlanKeptReason, PlanOutcome, ShiftPlan, TracedBeat};
 
 use super::fake_core::{Fake, app, error, read, write};
 use crate::config::LingaraConfig;
@@ -170,14 +172,17 @@ fn a_fact_without_a_dialogue_fails_and_removal_closes(app: &mut App, fake: &Fake
 
 /// A small procedural tea stall, built with the Rust procedural builder.
 fn tea_stall() -> ProceduralDialogue {
+    tea_stall_box().build().unwrap()
+}
+
+/// The tea stall, not yet built: what the adaptive builder wraps.
+fn tea_stall_box() -> Procedural {
     Procedural::new("tea_stall", "The player wants a cup of tea")
         .npc(Npc::new("mei", "Mei").persona("a tea seller").disposition(0.5, 0.7))
         .ending("sold", "")
         .topic(Topic::new("tea", "the tea on offer"))
         .atoms([AtomKind::Open, AtomKind::Elicit, AtomKind::Close])
         .termination(Termination::new(20, 6))
-        .build()
-        .unwrap()
 }
 
 // 3.11.26j AC15
@@ -214,6 +219,42 @@ fn a_procedural_npc_on_an_entity() {
     let want = DialoguePlanned { entity: npc, outcome: PlanOutcome::Kept, checkpoints: vec![], reason: Some(PlanKeptReason::Timeout) };
     assert_eq!(read::<DialoguePlanned>(&mut app), [want]);
     assert_eq!(read::<DialogueEnded>(&mut app), [DialogueEnded { entity: npc, outcome: "abandoned".into(), trace: Some(vec![entry]) }]);
+}
+
+// 18.12.26d AC32: an adaptive run's shift reaches its NPC's entity as a typed
+// Message, the agenda as sent and an empty one kept empty.
+#[test]
+fn an_adaptive_shift_reaches_the_entity() {
+    let fake = Fake::default();
+    let mut app = app(LingaraConfig::new().source_lang("en"), &fake);
+    let npc = app.world_mut().spawn(NpcDialogue::procedural(&tea_stall(), "mei", "zh", 2).unwrap()).id();
+    app.update();
+    let id = transcript(&app, npc).id().unwrap();
+    fake.push(EmbedEvent::DialogueShifted { dialogue: id, agenda: vec!["river".into(), "paid_up".into()], plan: ShiftPlan::Asked });
+    fake.push(EmbedEvent::DialogueShifted { dialogue: id, agenda: vec![], plan: ShiftPlan::Spent });
+    app.update();
+    let want = [
+        DialogueShifted { entity: npc, agenda: vec!["river".into(), "paid_up".into()], plan: ShiftPlan::Asked },
+        DialogueShifted { entity: npc, agenda: vec![], plan: ShiftPlan::Spent },
+    ];
+    assert_eq!(read::<DialogueShifted>(&mut app), want);
+}
+
+// 18.12.26e AC12: an adaptive document on an entity, loaded as its own
+// canonical text; a cast member it lacks is refused.
+#[test]
+fn an_adaptive_npc_on_an_entity() {
+    let fake = Fake::default();
+    let mut app = app(LingaraConfig::new().source_lang("en"), &fake);
+    let doc = Adaptive::new(tea_stall_box()).drive(Drive::topic("tea", 0.6)).build().unwrap();
+    app.world_mut().spawn(NpcDialogue::adaptive(&doc, "mei", "zh", 2).unwrap());
+    app.update();
+    let loads = fake.sent("dialogue_load");
+    let [Command::DialogueLoad { source: DialogueSource::Ir { ir_json }, session }] = loads.as_slice() else { panic!("{loads:?}") };
+    assert_eq!(ir_json, &doc.to_canonical_json(), "the document's canonical text");
+    assert!(ir_json.contains(r#""kind":"adaptive""#));
+    assert_eq!(session.npc.as_deref(), Some("mei"));
+    assert!(NpcDialogue::adaptive(&doc, "wei", "zh", 2).is_err(), "a cast member the document lacks");
 }
 
 // 3.11.26g AC19

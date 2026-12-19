@@ -8,6 +8,7 @@ import com.getlingara.embed.CrossedVia;
 import com.getlingara.embed.EmbedError;
 import com.getlingara.embed.EmbedEvent;
 import com.getlingara.embed.ErrorKind;
+import com.getlingara.embed.KnowledgeOutcome;
 import com.getlingara.embed.LingaraEvent;
 import com.getlingara.embed.LingaraEventDetail;
 import com.getlingara.embed.LogLevel;
@@ -16,6 +17,7 @@ import com.getlingara.embed.PlanKeptReason;
 import com.getlingara.embed.PlanOutcome;
 import com.getlingara.embed.PracticePhase;
 import com.getlingara.embed.PracticeSnapshot;
+import com.getlingara.embed.ShiftPlan;
 import com.getlingara.embed.StreamState;
 import com.getlingara.embed.TokenReason;
 import java.lang.reflect.InvocationHandler;
@@ -53,6 +55,11 @@ class VisitorCoverageTest {
         // 28.10.26i AC13
         new EmbedEvent.DialogueLoaded(4, "3f2a9c1e-7b4d-4e8a-9c0f-1a2b3c4d5e6f", 4),
         new EmbedEvent.DialogueLoadFailed(4, error),
+        // 18.12.26h AC16
+        new EmbedEvent.DialogueKnowledge(
+            4, "village.sqlite", KnowledgeOutcome.NO_DIRECTORY, 0, null),
+        // 18.12.26d AC30
+        new EmbedEvent.DialogueShifted(4, List.of("river", "paid_up"), ShiftPlan.ASKED),
         new EmbedEvent.Error(error),
         new EmbedEvent.Log(LogLevel.WARN, "t", "m"),
         // 30.10.26p AC8

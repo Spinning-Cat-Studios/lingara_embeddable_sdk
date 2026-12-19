@@ -142,7 +142,10 @@ public partial class LingaraEmbedNode : Node
     // come up, what the NPC may disclose, and when the run stops) and Lingara's planner proposes the
     // next few beats inside it. The core checks every plan against this box, and ends the run on
     // Termination whatever the planner does.
-    public static ProceduralDialogue MarketGossip() => new ProceduralBuilder("market_gossip", "The player is buying tea and hears the market's news")
+    public static ProceduralDialogue MarketGossip() => MarketGossipBox().Build(); // structural checks; DialogueLoad runs the core's full ones
+
+    // The box itself, before the checks: the adaptive Mei below starts from it too.
+    public static ProceduralBuilder MarketGossipBox() => new ProceduralBuilder("market_gossip", "The player is buying tea and hears the market's news")
         .Title("Market gossip").Pedagogy(Pedagogy.Subtle)
         .Npc("mei", "Mei", n => n.Persona("a tea seller who hears every rumour").Disposition(0.6, 0.5))
         .Fact("tea_bought", FactType.Boolean, defaultValue: false)
@@ -155,13 +158,28 @@ public partial class LingaraEmbedNode : Node
         .Forbid("the seller's family")
         .Goal("tea_paid", "a cup of tea, paid for", predicate: "tea_bought", when: "The player agrees a price and pays.")
         .Atoms(AtomKind.Open, AtomKind.Elicit, AtomKind.Reveal, AtomKind.Practise, AtomKind.Close)
-        .Termination(30, 10, r => r.Success("tea_paid", "bought").Stall(6, "left").OnLimit("left"))
-        .Build(); // structural checks; DialogueLoad runs the core's full ones
+        .Termination(30, 10, r => r.Success("tea_paid", "bought").Stall(6, "left").OnLimit("left"));
 
     // The core plans Mei's first beats before her first CheckpointReached; each plan arrives as
     // DialoguePlanned, and DialogueEnded carries the path the player took, as beat ids.
     public long LoadMei(string sourceLang) =>
         Client.DialogueLoad(MarketGossip().ToCanonicalJson(), new GraphSession { Npc = "mei", SourceLang = sourceLang, TargetLang = "zh", Level = 2 }).Value;
+    // lingara:end
+
+    // lingara:begin adaptiveDialogue
+    // An adaptive dialogue: the same box, and what Mei wants inside it. Each drive names a goal or a
+    // topic of the document, weighted 0–1; as the conversation goes, her agenda moves and the planner
+    // follows it.
+    public static AdaptiveDialogue MarketGossipAdaptive() => new AdaptiveBuilder(MarketGossipBox())
+        .Drive(Drive.Goal("tea_paid", 0.8))
+        .Drive(Drive.Topic("news", 0.5))
+        .Drive(Drive.Topic("price", 0.3))
+        .Adapt(budget: 2) // at most two re-plans when her agenda moves
+        .Build(); // structural checks; DialogueLoad runs the core's full ones
+
+    // Loaded like any procedural document; each move of her agenda arrives as a DialogueShifted event.
+    public long LoadAdaptiveMei(string sourceLang) =>
+        Client.DialogueLoad(MarketGossipAdaptive().ToCanonicalJson(), new GraphSession { Npc = "mei", SourceLang = sourceLang, TargetLang = "zh", Level = 2 }).Value;
     // lingara:end
 
     // lingara:begin practice

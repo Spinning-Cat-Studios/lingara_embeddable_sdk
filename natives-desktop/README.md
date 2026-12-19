@@ -12,3 +12,12 @@ one desktop OS still downloads them all at build time.
 
 `jna.library.path` still wins over it, for local development against a
 library you built yourself.
+
+## What knowledge adds
+
+Each library carries the SQLite reader for a dialogue's `knowledge` file
+(ADR 18.12.26h). What it adds is not measured yet:
+`tools/knowledge-size/measure.sh jvm <osx|linux-x64|win-x64>` builds a library
+with and without the reader and prints the difference, raw and deflated into
+the JAR. The figures, each with its rid, version and date, land here and in
+the ADR's As built once it has run.

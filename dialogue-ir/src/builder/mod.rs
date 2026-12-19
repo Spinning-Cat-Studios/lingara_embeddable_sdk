@@ -9,7 +9,10 @@
 //! `success` / `failure` and is written as `dialogue.v1`; one that calls
 //! [`Dialogue::ending`] declares exactly the endings it names and is written
 //! as `dialogue.v2` when v1 cannot say them.
+//!
+//! The third kind, adaptive (ADR 18.12.26e), wraps the procedural builder: [`Adaptive`].
 
+mod adaptive;
 mod fact;
 mod knowledge;
 mod parts;
@@ -24,6 +27,7 @@ use crate::limits::ABANDONED;
 use crate::path::{index, member};
 use crate::{IrError, validate, version};
 
+pub use adaptive::{Adapt, Adaptive, Drive};
 pub use crate::levels::Level;
 pub use fact::{Fact, FactDefault, MAX_SAFE_INTEGER, builder_number};
 pub use parts::{Checkpoint, Edge, Npc};

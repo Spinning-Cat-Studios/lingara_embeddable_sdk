@@ -90,6 +90,15 @@ namespace Lingara.Embed.Tests
                 case EmbedEvent.DialoguePlanned e:
                     Assert.Equal((4L, PlanOutcome.Kept, 0, (PlanKeptReason?)PlanKeptReason.Stale), (e.Dialogue.Value, e.Outcome, e.Checkpoints.Count, e.Reason));
                     break;
+                // 18.12.26d AC29
+                case EmbedEvent.DialogueShifted e:
+                    Assert.Equal((4L, ShiftPlan.Asked), (e.Dialogue.Value, e.Plan));
+                    Assert.Equal(new[] { "river", "paid_up", "tea" }, e.Agenda);
+                    break;
+                // 18.12.26h §6
+                case EmbedEvent.DialogueKnowledge e:
+                    Assert.Equal((4L, "village.sqlite", KnowledgeOutcome.Invalid, 0u, "the table `npc` is missing"), (e.Dialogue.Value, e.Database, e.Outcome, e.Skipped, e.Detail));
+                    break;
                 default:
                     Assert.Fail($"{evt.Type} decoded to {evt.GetType().Name}");
                     break;
@@ -115,7 +124,7 @@ namespace Lingara.Embed.Tests
         {
             using var vector = JsonDocument.Parse(File.ReadAllText(Support.Vector("json-shape.json")));
             var examples = vector.RootElement.GetProperty("tagged").GetProperty("EmbedEvent").EnumerateArray().ToList();
-            Assert.Equal(15, examples.Count);
+            Assert.Equal(17, examples.Count);
             foreach (var example in examples)
             {
                 var evt = Decode(example);
@@ -132,6 +141,26 @@ namespace Lingara.Embed.Tests
             const string future = "{\"type\":\"weather\",\"sky\":\"clear\"}";
             var unknown = Assert.IsType<EmbedEvent.Unknown>(EventDecoder.Decode(Encoding.UTF8.GetBytes(future), keepRaw: false));
             Assert.Equal(("weather", future), (unknown.Type, unknown.Json));
+        }
+
+        // 18.12.26h AC14
+        [Fact]
+        public void Dialogue_knowledge_decodes_every_outcome()
+        {
+            using var vector = JsonDocument.Parse(File.ReadAllText(Support.Vector("json-shape.json")));
+            var words = vector.RootElement.GetProperty("words").GetProperty("KnowledgeOutcome").EnumerateArray().Select(w => w.GetString()!).ToList();
+            Assert.Equal(5, words.Count);
+            foreach (var word in words)
+            {
+                var json = "{\"type\":\"dialogue_knowledge\",\"dialogue\":7,\"database\":\"gate.knowledge.sqlite\",\"outcome\":\"" + word + "\",\"skipped\":3,\"detail\":null}";
+                var evt = Assert.IsType<EmbedEvent.DialogueKnowledge>(EventDecoder.Decode(Encoding.UTF8.GetBytes(json), keepRaw: false));
+                Assert.NotEqual(KnowledgeOutcome.Unknown, evt.Outcome);
+                Assert.Equal((7L, "gate.knowledge.sqlite", 3u, (string?)null), (evt.Dialogue.Value, evt.Database, evt.Skipped, evt.Detail));
+            }
+
+            const string noDirectory = "{\"type\":\"dialogue_knowledge\",\"dialogue\":1,\"database\":\"a.sqlite\",\"outcome\":\"no_directory\",\"skipped\":0,\"detail\":null}";
+            var told = Assert.IsType<EmbedEvent.DialogueKnowledge>(EventDecoder.Decode(Encoding.UTF8.GetBytes(noDirectory), keepRaw: false));
+            Assert.Equal(KnowledgeOutcome.NoDirectory, told.Outcome);
         }
 
         // 3.11.26g AC27
@@ -197,6 +226,26 @@ namespace Lingara.Embed.Tests
             var (first, last) = (traced.Trace[0], traced.Trace[1]);
             Assert.Equal(("p1_0", (AtomKind?)AtomKind.Open, CrossedVia.Start, 0, (int?)1, "p1_0_x0"), (first.Id, first.Atom, first.Via, first.EnteredTurn, first.LeftTurn, first.LeftByEdge));
             Assert.Equal(("sold", "p1_1_end", 1), (last.Ending, last.LeftByEdge, last.PlanSeq));
+        }
+
+        // 18.12.26d AC29: the shift event with an empty agenda, and an adaptive run's
+        // progress text decoded and encoded back as it came, so a restore keeps it.
+        [Fact]
+        public void Adaptive_shift_and_progress_round_trip()
+        {
+            using var vector = JsonDocument.Parse(File.ReadAllText(Support.Vector("json-shape.json")));
+            var structs = vector.RootElement.GetProperty("structs");
+            var carried = Assert.IsType<EmbedEvent.DialogueShifted>(Decode(structs.GetProperty("DialogueShifted")[0]));
+            Assert.Equal((ShiftPlan.Carried, 0), (carried.Plan, carried.Agenda.Count));
+
+            var wanted = structs.GetProperty("GraphSession")[0].GetProperty("progress");
+            var raw = Encoding.UTF8.GetBytes(wanted.GetRawText());
+            var progress = Lingara.Embed.Json.ProceduralDecoders.Progress(Lingara.Embed.Json.JsonReader.Parse(raw));
+            Assert.Equal(wanted.GetProperty("adaptive").GetString(), progress.Adaptive);
+
+            var session = new GraphSession { Npc = "keeper", SourceLang = "en", TargetLang = "zh", Level = 2, Checkpoint = "p1_1", Frontier = "{}", Progress = progress };
+            var sent = Lingara.Embed.Json.JsonReader.Parse(Lingara.Embed.Commands.CommandEncoder.DialogueLoad("{}", session))["session"];
+            Assert.Equal(progress.Adaptive, sent.Obj("progress").Str("adaptive"));
         }
     }
 }

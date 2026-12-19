@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "6785b256bfcf16fb9ec8363795e5c0ff",
+    "content-hash": "8684426142b8e4ba0da9e76f5056fc8d",
     "packages": [
         {
             "name": "psr/clock",
@@ -317,16 +317,16 @@
         },
         {
             "name": "spinningcatstudios/lingara",
-            "version": "v0.3.0-alpha.1",
+            "version": "v0.3.0-alpha.3",
             "source": {
                 "type": "git",
                 "url": "https://github.com/Spinning-Cat-Studios/lingara-php.git",
-                "reference": "9a6bb5d4f6f15eadba504de1b4b1a24d91fc2f5d"
+                "reference": "a127f529b3feb77791f9bdf57229463c5486f355"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/Spinning-Cat-Studios/lingara-php/zipball/9a6bb5d4f6f15eadba504de1b4b1a24d91fc2f5d",
-                "reference": "9a6bb5d4f6f15eadba504de1b4b1a24d91fc2f5d",
+                "url": "https://api.github.com/repos/Spinning-Cat-Studios/lingara-php/zipball/a127f529b3feb77791f9bdf57229463c5486f355",
+                "reference": "a127f529b3feb77791f9bdf57229463c5486f355",
                 "shasum": ""
             },
             "require": {
@@ -377,9 +377,9 @@
                 "server-sent-events"
             ],
             "support": {
-                "source": "https://github.com/Spinning-Cat-Studios/lingara-php/tree/v0.3.0-alpha.1"
+                "source": "https://github.com/Spinning-Cat-Studios/lingara-php/tree/v0.3.0-alpha.3"
             },
-            "time": "2026-11-05T19:12:42+00:00"
+            "time": "2026-12-18T19:35:54+00:00"
         }
     ],
     "packages-dev": [

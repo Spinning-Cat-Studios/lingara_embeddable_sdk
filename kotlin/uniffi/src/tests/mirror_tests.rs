@@ -172,6 +172,55 @@ fn a_default_config_is_k1s_default() {
     assert!(to_core::<_, core::EmbedConfig>("config", &negative).is_err());
 }
 
+// 18.12.26h AC15: `knowledge_dir` reaches K1 as written and is unset by
+// default; every `KnowledgeOutcome` word has a mirror; and the shape
+// vector's `dialogue_knowledge` lands in its own variant and writes K1's JSON.
+#[test]
+fn the_knowledge_member_and_event_mirror_the_core() {
+    let set = EmbedConfig { knowledge_dir: Some("/games/village/lingara".into()), ..EmbedConfig::default() };
+    let k1: core::EmbedConfig = to_core("config", &set).expect("into K1");
+    assert_eq!(k1.knowledge_dir.as_deref(), Some("/games/village/lingara"));
+    let unset: core::EmbedConfig = to_core("config", &EmbedConfig::default()).expect("into K1");
+    assert_eq!(unset.knowledge_dir, None);
+
+    let v = vector();
+    mirrored::<core::KnowledgeOutcome, KnowledgeOutcome>(&v, "words", "KnowledgeOutcome");
+    let knowledge: Vec<Value> = examples(&v, "tagged", "EmbedEvent").into_iter().filter(|e| e["type"] == "dialogue_knowledge").collect();
+    assert!(!knowledge.is_empty(), "the vector carries a dialogue_knowledge example");
+    for example in knowledge {
+        let k1: core::EmbedEvent = serde_json::from_value(example.clone()).expect("K1 reads the event");
+        let mirror = crate::convert::event(&k1);
+        assert!(
+            matches!(&mirror, EmbedEvent::DialogueKnowledge { dialogue: 4, outcome: KnowledgeOutcome::Invalid, skipped: 0, detail: Some(_), .. }),
+            "{mirror:?}"
+        );
+        let written: Value = serde_json::from_str(&event_to_json(mirror)).expect("event_to_json is JSON");
+        assert_eq!(written, example, "event_to_json is K1's shape");
+    }
+}
+
+// 18.12.26d AC31: every `ShiftPlan` word has a mirror; both shift examples land
+// in `DialogueShifted` and write K1's JSON; and a session's adaptive progress
+// text crosses into K1 and back unchanged.
+#[test]
+fn the_shift_event_and_adaptive_progress_mirror_the_core() {
+    let v = vector();
+    mirrored::<core::ShiftPlan, ShiftPlan>(&v, "words", "ShiftPlan");
+    let tagged = examples(&v, "tagged", "EmbedEvent").into_iter().filter(|e| e["type"] == "dialogue_shifted");
+    for example in tagged.chain(examples(&v, "structs", "DialogueShifted")) {
+        let k1: core::EmbedEvent = serde_json::from_value(example.clone()).expect("K1 reads the event");
+        let mirror = crate::convert::event(&k1);
+        assert!(matches!(&mirror, EmbedEvent::DialogueShifted { dialogue: 4, .. }), "{mirror:?}");
+        let written: Value = serde_json::from_str(&event_to_json(mirror)).expect("event_to_json is JSON");
+        assert_eq!(written, example, "event_to_json is K1's shape");
+    }
+
+    let session = &mirrored::<core::GraphSession, GraphSession>(&v, "structs", "GraphSession")[0];
+    let text = session.progress.as_ref().and_then(|p| p.adaptive.clone()).expect("the mirror keeps `adaptive`");
+    let back: core::GraphSession = to_core("session", session).expect("into K1");
+    assert_eq!(back.progress.and_then(|p| p.adaptive), Some(text));
+}
+
 // 1.10.26ae D2: the version symbol is the crate version, NUL-terminated.
 #[test]
 fn the_version_symbol_is_the_crate_version() {

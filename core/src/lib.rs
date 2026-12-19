@@ -14,6 +14,7 @@ mod dialogue;
 mod embed;
 mod error;
 mod events;
+mod knowledge;
 mod library;
 pub mod limits;
 mod practice;

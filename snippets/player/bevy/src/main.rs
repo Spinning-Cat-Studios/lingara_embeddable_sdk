@@ -14,6 +14,10 @@ use bevy_lingara::lingara_embed::FactValue;
 use bevy_lingara::lingara_embed::dialogue_ir::build::{AtomKind, Forbid, Goal, Procedural, Termination, Topic};
 use bevy_lingara::lingara_embed::dialogue_ir::procedural::ProceduralDialogue;
 // lingara:end
+// lingara:begin adaptiveDialogue
+use bevy_lingara::lingara_embed::dialogue_ir::AdaptiveDialogue;
+use bevy_lingara::lingara_embed::dialogue_ir::build::{Adapt, Adaptive, Drive};
+// lingara:end
 
 // lingara:begin tokenSource
 /// The common case: the plugin POSTs to your own server's token route, with
@@ -60,9 +64,9 @@ fn main() {
         .add_plugins(LingaraPlugin::new(lingara_config(header)))
         .add_systems(Update, on_lingara_event)
     // lingara:end
-        .add_systems(Startup, (spawn_seller, spawn_elena, spawn_mei))
+        .add_systems(Startup, (spawn_seller, spawn_elena, spawn_mei, spawn_adaptive_mei))
         .add_systems(Update, (answer_token_requests, on_update_available, talk, show_reply, practise, on_practice_finished))
-        .add_systems(Update, (raise_the_alarm, follow_the_story, watch_the_plan))
+        .add_systems(Update, (raise_the_alarm, follow_the_story, watch_the_plan, watch_the_agenda))
         .run();
 }
 
@@ -218,6 +222,11 @@ fn follow_the_story(mut reached: MessageReader<CheckpointReached>, mut ended: Me
 /// core checks every plan against this box before it walks it, and ends the
 /// run on `termination` whatever the planner does.
 pub fn market_gossip() -> Result<ProceduralDialogue, IrError> {
+    market_gossip_box().build() // the crate's own checks, so the load never refuses it
+}
+
+/// The box itself, before the checks: the adaptive NPC below starts from it too.
+pub fn market_gossip_box() -> Procedural {
     use AtomKind::{Close, Elicit, Open, Practise, Reveal};
     Procedural::new("market_gossip", "The player is buying tea and hears the market's news")
         .title("Market gossip")
@@ -235,7 +244,6 @@ pub fn market_gossip() -> Result<ProceduralDialogue, IrError> {
         .goal(Goal::new("tea_paid", "a cup of tea, paid for").predicate("tea_bought").when("The player agrees a price and pays."))
         .atoms([Open, Elicit, Reveal, Practise, Close])
         .termination(Termination::new(30, 10).success("tea_paid", "bought").stall(6, "left").on_limit("left"))
-        .build() // the crate's own checks, so the load never refuses it
 }
 
 /// Mei on an entity: the plugin loads the document, the core asks the
@@ -254,6 +262,32 @@ fn watch_the_plan(mut planned: MessageReader<DialoguePlanned>, mut ended: Messag
     for end in ended.read() {
         let beats = end.trace.as_ref().map_or(0, Vec::len);
         info!("the conversation ended on {} after {beats} beats", end.outcome);
+    }
+}
+// lingara:end
+
+// lingara:begin adaptiveDialogue
+/// An adaptive dialogue: the same box, and what Mei wants inside it. Each
+/// drive names a goal or a topic of the document, weighted 0–1; as the
+/// conversation goes, her agenda moves and the planner follows it.
+pub fn market_gossip_adaptive() -> Result<AdaptiveDialogue, IrError> {
+    Adaptive::new(market_gossip_box())
+        .drive(Drive::goal("tea_paid", 0.8))
+        .drive(Drive::topic("news", 0.5))
+        .drive(Drive::topic("price", 0.3))
+        .adapt(Adapt::default().budget(2)) // at most two re-plans when her agenda moves
+        .build() // the crate's own checks, as for a procedural document
+}
+
+/// Mei, adaptive, on an entity; each move of her agenda is a `DialogueShifted`.
+fn spawn_adaptive_mei(mut commands: Commands) {
+    let gossip = market_gossip_adaptive().expect("a valid dialogue");
+    commands.spawn(NpcDialogue::adaptive(&gossip, "mei", "zh", 2).expect("Mei is in the cast"));
+}
+
+fn watch_the_agenda(mut shifted: MessageReader<DialogueShifted>) {
+    for shift in shifted.read() {
+        info!("Mei now wants {:?} first", shift.agenda.first());
     }
 }
 // lingara:end

@@ -46,6 +46,7 @@ impl Frames<TurnFrame> for EventStream<SendDialogueTurnEvent> {
             SendDialogueTurnEvent::Delta(d) => TurnFrame::Delta(d.text),
             SendDialogueTurnEvent::Notice(n) => TurnFrame::Notice { code: n.code, message: n.message },
             SendDialogueTurnEvent::Transition(t) => TurnFrame::Transition { edge: t.edge, to: t.to },
+            SendDialogueTurnEvent::Topic(t) => TurnFrame::Topic { id: t.id },
             // `done` and `error` end the stream before they reach here.
             _ => TurnFrame::Other,
         }))

@@ -82,6 +82,10 @@ fn turn_limits_match(spec: &Value) {
         ("DialogueTurnRequest/properties/edges/maxItems", n(MAX_EDGES_PER_CHECKPOINT)),
         ("GraphEdge/properties/when/maxLength", n(MAX_CONDITION_CHARS)),
         ("GraphCheckpoint/properties/goal/maxLength", n(MAX_GOAL_CHARS)),
+        // 18.12.26d D10: the document's bounds keep the core inside A1's wire.
+        ("DialoguePlanRequest/properties/agenda/maxItems", n(MAX_AGENDA)),
+        ("GraphCheckpoint/properties/topics/maxItems", n(MAX_TOPICS)),
+        ("GraphTopic/properties/about/maxLength", n(MAX_ABOUT_CHARS)),
     ];
     let wrong: Vec<String> = turn.iter().filter(|(p, want)| bound(spec, p) != *want).map(|(p, want)| format!("{p}: spec {} ≠ limits {want}", bound(spec, p))).collect();
     assert!(wrong.is_empty(), "{wrong:#?}");
@@ -143,7 +147,27 @@ fn v2_limits_match_the_schema() {
     }
 }
 
-// 1.10.26y AC26; 28.10.26f AC17 (the dialogue graph's bounds, below)
+// 18.12.26d AC17: A0's adaptive bounds and the byte cap against the vendored
+// `dialogue.v3` schema (A1's, and C2's), and C0's knowledge pins beside them.
+#[test]
+fn v3_limits_match_the_schema() {
+    let schema: Value = serde_json::from_str(&dialogue_file("dialogue.v3.schema.json")).unwrap();
+    assert_eq!(schema.pointer("/properties/schema/const").and_then(Value::as_str), Some("dialogue.v3"));
+    let pairs = [
+        ("/x-maxBytes", n(MAX_IR_BYTES)),
+        ("/$defs/adaptive/properties/drives/maxItems", n(MAX_DRIVES)),
+        ("/$defs/adapt/properties/threshold/maximum", n(MAX_AGENDA)),
+        ("/$defs/adapt/properties/budget/maximum", u64::from(MAX_SHIFT_BUDGET)),
+        ("/$defs/knowledge/properties/max_entries/maximum", n(MAX_KNOWLEDGE_ENTRIES)),
+        ("/$defs/knowledge/properties/database/maxLength", n(MAX_KNOWLEDGE_DATABASE_CHARS)),
+    ];
+    assert_pairs(&schema, &pairs);
+    let pattern = schema.pointer("/$defs/knowledge/properties/database/pattern").and_then(Value::as_str);
+    assert_eq!(pattern, Some(KNOWLEDGE_DATABASE_PATTERN));
+}
+
+// 1.10.26y AC26; 28.10.26f AC17 (the dialogue graph's bounds, below);
+// 18.12.26d AC33 (the agenda's and the turn topics' bounds, in `turn_limits_match`)
 #[test]
 fn limits_match_the_frozen_schema() {
     let spec = frozen();

@@ -343,6 +343,84 @@ calls.
   reuses a plan id prefix. A snapshot taken mid-plan saves the frontier it
   walks; the lost call is already counted.
 
+### Adaptive dialogues
+
+A `dialogue.v3` document of `kind: adaptive` is a procedural one with an
+`adaptive` member: the NPC's **drives** (goals and topics it wants, each with
+a weight) and `adapt { threshold, budget }`. The core runs it as a procedural
+run and keeps the NPC's model beside the frontier (ADR 18.12.26d).
+
+- **The agenda.** Every plan body carries `agenda`, the unsettled drive ids
+  most pressing first, `[]` once every drive is settled.
+- **The model steps once per finished turn**: a goal newly met (by its
+  predicate, or by its Practise beat's done edge) settles its drive, and the
+  turn's `topic` (the judge's, held until `done`) raises that drive while the
+  others relax toward their weights. A failed or cancelled turn steps nothing.
+- **Topics on the turn.** A turn that offers edges carries
+  `checkpoint.topics`, the open topics as `{id, about}`, for the judge to name
+  one; a turn that offers none carries no topics. A `topic` the turn did not
+  send is ignored, with a `warn` log.
+- **The `shift` plan.** When a step moves the agenda by `threshold` positions
+  or more, the run asks one `shift` plan from the beat it is on, with the
+  frontier, while idle and under `budget` (default `max(1, max_beats / 4)`).
+  `exhausted` and `crossed` outrank it, and their plan carries the new agenda
+  instead. A shift is exempt from once per beat, is never queued behind a call
+  in flight, and is never retried.
+- **What it costs.** A run makes at most **`1 + beats + budget`** plan calls,
+  plus one per restore. A dark planner (`enable_npc_dialogue_adaptive`'s
+  `404`) turns planning off as for a procedural run; the model still steps.
+- **`DialogueShifted { agenda, plan }`** fires once per settle point that
+  moved the agenda, after any `DialoguePlanned` of that point. `plan` is the
+  first that holds of `off` (planning is off), `in_flight`, `carried` (an
+  `exhausted` or `crossed` plan carries it), `spent` (a budget of 0 always says
+  so) and `asked`. No score or fact value is in it, or in any body.
+- **Saving and restoring.** An adaptive run's `progress.adaptive` holds the
+  model, the shifts asked and the topics met, as opaque text. Pass it back
+  unchanged: an adaptive restore with no `progress` or no `adaptive` text, or
+  text that does not match the document (other drives or topics, a settled
+  drive with a score, more shifts than the budget), is refused `InvalidInput`,
+  as is `adaptive` text on a procedural document. A spent budget stays spent.
+
+### Knowledge
+
+A `dialogue.v3` document may name a knowledge file:
+`"knowledge": { "database": "tavern.sqlite", "max_entries": 4, "order": "rank" }`.
+The file is a SQLite database holding `knowledge.v1`'s four tables (the
+template is `lingara-dialogue-ir`'s `knowledge/knowledge.v1.sqlite`); it says
+which NPC knows which value of each declared `string` fact.
+
+- **The feature.** The reader is the `knowledge` feature, off by default
+  here: it compiles a bundled SQLite. The prebuilt libraries (Unity, Godot,
+  the JVM kits) carry it; a Bevy game turns on `bevy_lingara/knowledge`.
+- **The directory.** Set `EmbedConfig::knowledge_dir` to an absolute path of
+  a directory the process can read; the file is `<dir>/<database>`. A relative
+  or empty path is refused `Config`. The core never creates, writes or locks
+  anything there: the file is opened read-only and immutable, so it opens in
+  a read-only directory or an app bundle.
+- **Once per load.** The file is read, checked and closed when the dialogue
+  loads (a stored one on the I/O thread, an inline one on the caller's
+  thread), never during a turn. A restore is a load and reads it again; an
+  edit to the file shows at the next load. At most 4,096 rows per table for
+  one dialogue (`limits::KNOWLEDGE_ROWS_MAX`); past that the file is
+  `invalid`, never truncated.
+- **The value rule.** Each turn, for each key of the checkpoint's
+  `may_disclose`: a value the game set is sent; else the body of the entry the
+  NPC knows for it (lowest `rank` first, at most `max_entries` keys a turn,
+  filled by `rank` or in `may_disclose` order); else nothing for a key the file
+  has an entry for, because this NPC does not know it; else its `default`. So
+  adding a file can make an NPC say less. Filled values never reach a
+  predicate, a plan body or a snapshot.
+- **The event.** Every load of a dialogue with `knowledge` emits one
+  `EmbedEvent::DialogueKnowledge { database, outcome, skipped, detail }`
+  before its first `CheckpointReached`: `loaded` (with how many bad rows were
+  `skipped`; the first eight are `warn` log lines), `no_directory`, `missing`,
+  `invalid` (`detail` says why) or `unsupported` (a directory, but no reader
+  in this build). Anything but `loaded` runs the dialogue exactly as one
+  without the member: a file never stops a player.
+- **WAL files.** A database left in WAL mode is read as of its main file,
+  without the uncheckpointed `-wal`. Before shipping, run
+  `PRAGMA wal_checkpoint(TRUNCATE)` or keep `journal_mode=DELETE`.
+
 ## Errors
 
 Every failure is an `EmbedError` with one closed `ErrorKind` and a

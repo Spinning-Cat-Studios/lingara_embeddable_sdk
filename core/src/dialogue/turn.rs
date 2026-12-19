@@ -9,15 +9,18 @@ use serde_json::Value;
 
 use crate::api::TurnFrame;
 use crate::dialogue::graph;
+use crate::dialogue::graph::procedural::Finished;
 use crate::error::EmbedError;
 use crate::shared::Shared;
-use crate::types::{DialogueId, DialoguePhase, EmbedEvent, NpcTurnUpdate, RequestId};
+use crate::types::{DialogueId, DialoguePhase, EmbedEvent, LogLevel, NpcTurnUpdate, RequestId};
 
-/// What a turn has received so far: the reply, and the transition it holds.
+/// What a turn has received so far: the reply, the transition it holds, and
+/// the topic A1's judge named (ADR 18.12.26d D3), held until `done` too.
 #[derive(Default)]
 struct Received {
     reply: String,
     held: Option<(String, String)>,
+    topic: Option<String>,
 }
 
 async fn on_frame(shared: &Shared, dialogue: DialogueId, request: RequestId, frame: TurnFrame, got: &mut Received) {
@@ -30,6 +33,8 @@ async fn on_frame(shared: &Shared, dialogue: DialogueId, request: RequestId, fra
         TurnFrame::Notice { code, message } => shared.outbox.send(update(NpcTurnUpdate::Notice { code, message })).await,
         TurnFrame::Transition { edge, to } if got.held.is_none() => got.held = Some((edge, to)),
         TurnFrame::Transition { edge, .. } => shared.diag.warn(graph::TARGET, format!("a second transition in one turn (over `{edge}`) was ignored")),
+        TurnFrame::Topic { id } if got.topic.is_none() => got.topic = Some(id),
+        TurnFrame::Topic { id } => shared.diag.warn(graph::TARGET, format!("a second topic in one turn (`{id}`) was ignored")),
         TurnFrame::Other => {}
     }
 }
@@ -62,6 +67,16 @@ pub(super) async fn turn(shared: Arc<Shared>, dialogue: DialogueId, request: Req
     end_turn(&shared, dialogue, request, result).await;
 }
 
+/// The judge's topic, if the turn sent it; one it did not send is ignored
+/// with a warn line and read as no topic, as an unsent edge is (D3).
+fn sent_topic<'a>(sent: &[String], id: &'a str, steps: &mut Vec<graph::Step>) -> Option<&'a str> {
+    if sent.iter().any(|s| s == id) {
+        return Some(id);
+    }
+    steps.push(graph::log(LogLevel::Warn, format!("a topic the turn did not send (`{id}`) was ignored")));
+    None
+}
+
 /// Back to `Idle`. Only a finished turn moves the window, and only it
 /// crosses its held transition, after `Finished`; a failed one leaves both as
 /// they were, so saying the line again sends the same state. Then the settle
@@ -73,13 +88,15 @@ async fn end_turn(shared: &Arc<Shared>, dialogue: DialogueId, request: RequestId
         d.phase = DialoguePhase::Idle;
         let before = d.here();
         let mut steps = Vec::new();
+        let mut topic = None;
         if let Ok(got) = &result {
             d.window.push_turn(&turn.line, &got.reply);
             if let (Some(graph), Some((edge, to))) = (d.graph.as_mut(), &got.held) {
                 steps = graph.apply_judged(&turn.sent, edge, to);
             }
+            topic = got.topic.as_deref().and_then(|id| sent_topic(&turn.topics, id, &mut steps));
         }
-        Ok(Some(d.settle(&before, steps, result.is_ok())))
+        Ok(Some(d.settle(&before, steps, result.is_ok().then_some(Finished { topic }))))
     });
     let Ok(Some((steps, plan))) = ended else { return };
     let event = match result {

@@ -75,6 +75,50 @@ handoff's `update_available` on. Once per handle the visitor's
 **`updateAvailable(EmbedEvent.UpdateAvailable)`** is called, beside a `log` at
 `WARN`. It is a new abstract method: an existing visitor adds it.
 
+## Knowledge
+
+A `dialogue.v3` document can name a `knowledge` database: a SQLite file of
+what each NPC knows, which fills the `may_disclose` keys the game did not set
+(ADR 18.12.26h). The library only reads it, once per load. Name the directory
+that holds it:
+
+```java
+LingaraEmbedJava.builder().knowledgeDir(Path.of("assets", "lingara")).build();
+```
+
+The builder makes the `Path` absolute against the working directory, as the
+core requires. Once per load of a dialogue that has `knowledge`, the visitor's
+**`dialogueKnowledge(EmbedEvent.DialogueKnowledge)`** is called, after
+`dialogueLoaded` on a stored load and before the first `checkpointReached`.
+`getOutcome()` is a `KnowledgeOutcome`:
+
+| Outcome | Meaning |
+|---|---|
+| `LOADED` | the file was read; `getSkipped()` counts the rows it had to skip (each logged at `WARN`) |
+| `NO_DIRECTORY` | no `knowledgeDir` was set |
+| `MISSING` | no file of that name in the directory |
+| `INVALID` | the file could not be opened or is not the expected shape; `getDetail()` says why |
+| `UNSUPPORTED` | a directory is set, but the library was built without the reader |
+
+Every outcome but `LOADED` runs the dialogue exactly as one with no
+`knowledge`. `dialogueKnowledge` is a new abstract method: an existing visitor
+adds it.
+
+On **Android** the file is inside the APK, where SQLite cannot open it. Ship it
+under `assets/lingara/knowledge/` and copy it out with
+`lingara-embed-natives-android`'s helper before you build:
+
+```java
+String dir = LingaraKnowledge.install(context, "lingara/knowledge");
+LingaraEmbedJava.builder().knowledgeDir(Path.of(dir)).build();
+```
+
+### What knowledge adds
+
+Not measured yet: `tools/knowledge-size/measure.sh jvm <rid>` prints what the
+reader adds to the natives library per rid (ADR 18.12.26h §9). The figures, each
+with its rid, version and date, land here once it has run.
+
 ## Errors
 
 The core's refusals arrive as **`LingaraEmbedJavaException`**, a

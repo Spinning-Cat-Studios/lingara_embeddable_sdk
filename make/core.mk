@@ -46,19 +46,23 @@ check-dialogue-snippet:
 	@cmp snippets/dialogue/missing-brother.json conformance/vectors/dialogue/missing-brother.comparison.json
 	@echo "✓ snippets/dialogue/missing-brother.json is the missing-brother vector"
 
-## clippy, both TLS features, `schema`, `server`, the doctests, and the EK
+## clippy with and without `knowledge`; both TLS features, `schema`, `server`
+## and `knowledge` (ADR 18.12.26h); the doctests, and the EK
 ## harness's own tests (the shape vector, the spec limits, the handoff vector).
 ## The dialogue IR crate first, which the core will pin (D11).
 test-core: test-dialogue check-dialogue-snippet
-	$(CARGO) clippy -p lingara-embed -p lingara-embed-ek-harness -p lingara-embed-es-harness -p lingara-embed-server-snippets --all-targets --features lingara-embed/schema,lingara-embed/server -- -D warnings
+	$(CARGO) clippy -p lingara-embed -p lingara-embed-ek-harness -p lingara-embed-es-harness -p lingara-embed-server-snippets --all-targets --features lingara-embed/schema,lingara-embed/server,lingara-embed/knowledge -- -D warnings
+	$(CARGO) clippy -p lingara-embed --all-targets -- -D warnings
 	$(CARGO) test -p lingara-embed
+	$(CARGO) test -p lingara-embed --features knowledge
 	$(CARGO) test -p lingara-embed --features server
 	$(CARGO) test -p lingara-embed --no-default-features --features native-tls
 	$(CARGO) test -p lingara-embed --features schema --doc
 	$(CARGO) test -p lingara-embed-ek-harness
 
 ## The packaged crate, its lock removed, builds and tests on Rust 1.87
-## outside the workspace, under each TLS feature (D1).
+## outside the workspace, under each TLS feature (D1), and builds with
+## `knowledge` (ADR 18.12.26h: the reader's tests read files outside src/**).
 ## Unpacked outside the repo, so cargo cannot find the workspace above it.
 ## lingara-dialogue-ir is packaged and unpacked beside it and patched in, so
 ## the core's exact pin may name a version not yet on crates.io (ADR 28.10.26f D11).
@@ -72,7 +76,8 @@ check-msrv-core:
 	cd $(CORE_MSRV_DIR)/lingara-embed-* && rm -f Cargo.lock && \
 	  patch="patch.crates-io.lingara-dialogue-ir.path=\"$$(cd ../lingara-dialogue-ir-* && pwd)\"" && \
 	  cargo +$(CORE_MSRV) test --config "$$patch" --target-dir ../build && \
-	  cargo +$(CORE_MSRV) test --config "$$patch" --no-default-features --features native-tls --target-dir ../build
+	  cargo +$(CORE_MSRV) test --config "$$patch" --no-default-features --features native-tls --target-dir ../build && \
+	  cargo +$(CORE_MSRV) build --config "$$patch" --features knowledge --target-dir ../build
 
 ## `cargo package --list` names nothing outside src/**, README.md, LICENSE
 ## and cargo's own files.
@@ -101,7 +106,7 @@ help-core:
 	@echo "core (lingara-embed):"
 	@echo "  make test-dialogue         - lingara-dialogue-ir: clippy, its tests, with and without schema"
 	@echo "  make check-package-dialogue - Its package list and its three dependencies (AC25)"
-	@echo "  make test-core             - test-dialogue, then clippy, both TLS features, schema, doctests, harness tests"
+	@echo "  make test-core             - test-dialogue, then clippy, both TLS features, schema, knowledge, doctests, harness tests"
 	@echo "  make conformance-ek-core   - Every EK case through the Rust surface"
 	@echo "  make conformance-es-core   - Every ES case through the server feature"
 	@echo "  make check-msrv-core       - The packaged crate on Rust $(CORE_MSRV), lock removed"

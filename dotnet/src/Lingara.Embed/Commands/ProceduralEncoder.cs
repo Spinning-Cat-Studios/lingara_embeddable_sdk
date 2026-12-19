@@ -22,6 +22,7 @@ namespace Lingara.Embed.Commands
             return w.EndArray()
                 .Prop("plans", p.Plans).Prop("next_prefix", p.NextPrefix).Prop("frontier_seq", p.FrontierSeq)
                 .Prop("beats", p.Beats).Prop("turns", p.Turns).Prop("since_crossing", p.SinceCrossing)
+                .Prop("adaptive", p.Adaptive)
                 .EndObject();
         }
 

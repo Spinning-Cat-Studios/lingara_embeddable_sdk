@@ -10,7 +10,7 @@
 
 enum class ELingaraDecodedType : uint8
 {
-	TokenNeeded, Stream, Lingara, WorldSent, Practice, NpcTurn, CheckpointReached, DialogueEnded, DialoguePlanned, DialogueLoaded, DialogueLoadFailed, Error, Log, UpdateAvailable, Closed, Unknown
+	TokenNeeded, Stream, Lingara, WorldSent, Practice, NpcTurn, CheckpointReached, DialogueEnded, DialoguePlanned, DialogueLoaded, DialogueLoadFailed, DialogueKnowledge, DialogueShifted, Error, Log, UpdateAvailable, Closed, Unknown
 };
 
 // One beat of a procedural run's path (ADR 3.11.26j D13): ids and counters,
@@ -51,6 +51,30 @@ struct FLingaraGraphStep
 	TArray<FLingaraTracedBeat> Trace;
 };
 
+// What a load found of its dialogue's `knowledge` file (ADR 18.12.26h §6):
+// Outcome is `loaded`, `no_directory`, `missing`, `invalid` or
+// `unsupported`; an absent Detail is empty. Decoded only: this plugin sets no
+// knowledge directory yet, so a dialogue with `knowledge` says
+// `no_directory`. No delegate carries it until K2 types it.
+struct FLingaraDialogueKnowledge
+{
+	int64 Dialogue = 0;
+	FString Database;
+	FString Outcome;
+	int64 Skipped = 0;
+	FString Detail;
+};
+
+// An adaptive run's agenda moved (ADR 18.12.26d D7): Agenda is its drive ids
+// in order, empty when every drive is settled; Plan is `off`, `in_flight`,
+// `carried`, `spent` or `asked`. No delegate carries it until K2 types it.
+struct FLingaraDialogueShift
+{
+	int64 Dialogue = 0;
+	TArray<FString> Agenda;
+	FString Plan;
+};
+
 // One polled event. Only the member its Type names is filled.
 struct FLingaraDecodedEvent
 {
@@ -63,6 +87,8 @@ struct FLingaraDecodedEvent
 	FLingaraPracticeUpdate Practice;
 	FLingaraNpcTurn NpcTurn;
 	FLingaraGraphStep Graph;
+	FLingaraDialogueKnowledge Knowledge;
+	FLingaraDialogueShift Shift;
 	FLingaraEmbedError Error;
 	ELingaraLogLevel LogLevel = ELingaraLogLevel::Info;
 	FString LogTarget;

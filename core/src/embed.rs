@@ -14,6 +14,7 @@ use crate::error::{Diagnostics, EmbedError};
 use crate::events::StreamControl;
 use crate::handoff::EmbedTokenSource;
 use crate::ids::Ids;
+use crate::knowledge::{self, KnowledgeSource};
 use crate::library::LibraryApi;
 use crate::practice::Practice;
 use crate::queue;
@@ -39,17 +40,19 @@ impl Embed {
     /// Validates `config`, starts the `lingara-embed` thread, and (unless
     /// `stream_on_start` is false) opens the stream.
     pub fn start(config: EmbedConfig) -> Result<Embed, EmbedError> {
-        Self::launch(config, None, Box::new(library), false)
+        Self::launch(config, None, Box::new(library), false, None)
     }
 
     /// `start` with a Rust token source, awaited on the core's own thread.
     /// Rust-only: not a `Command`, never on the FFI surface.
     pub fn start_with_source(config: EmbedConfig, source: Arc<dyn EmbedTokenSource>) -> Result<Embed, EmbedError> {
-        Self::launch(config, Some(source), Box::new(library), false)
+        Self::launch(config, Some(source), Box::new(library), false, None)
     }
 
     /// `paused` starts the I/O thread's clock paused: the unit tests only.
-    pub(crate) fn launch(config: EmbedConfig, source: Option<Arc<dyn EmbedTokenSource>>, api: ApiFactory, paused: bool) -> Result<Embed, EmbedError> {
+    /// `knowledge` is where a dialogue's `knowledge` file is read from; `None`
+    /// is `knowledge::source(&config)` (ADR 18.12.26h §1).
+    pub(crate) fn launch(config: EmbedConfig, source: Option<Arc<dyn EmbedTokenSource>>, api: ApiFactory, paused: bool, knowledge: Option<Arc<dyn KnowledgeSource>>) -> Result<Embed, EmbedError> {
         config.validate()?;
         let mode = match (source, &config.token_source) {
             (Some(source), _) => Mode::Trait(source),
@@ -73,7 +76,8 @@ impl Embed {
         let stream = StreamControl::new(config.resume_cursor.clone());
         let (practice, dialogues) = (Practice::default(), Dialogues::default());
         let dialogue_cache = DialogueCache::default();
-        let shared = Arc::new(Shared { io, queue, outbox, tokens, api, ids, diag, config, stream, practice, dialogues, dialogue_cache });
+        let knowledge = knowledge.unwrap_or_else(|| knowledge::source(&config));
+        let shared = Arc::new(Shared { io, queue, outbox, tokens, api, ids, diag, config, stream, practice, dialogues, dialogue_cache, knowledge });
         shared.tokens.ask();
         if shared.config.stream_on_start {
             shared.stream.resume(&shared);

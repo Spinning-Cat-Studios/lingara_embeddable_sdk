@@ -120,6 +120,21 @@ namespace
 		return ReadId(O, TEXT("dialogue"), Out.Graph.Dialogue) && ReadError(OptObject(O, TEXT("error")), Out.Error);
 	}
 
+	// ADR 18.12.26h §11: decoded only; a null `detail` reads as empty.
+	bool DialogueKnowledge(const FObjectPtr& O, FLingaraDecodedEvent& Out)
+	{
+		Out.Knowledge.Detail = OptString(O, TEXT("detail"));
+		return ReadId(O, TEXT("dialogue"), Out.Knowledge.Dialogue) && O->TryGetStringField(TEXT("database"), Out.Knowledge.Database)
+			&& O->TryGetStringField(TEXT("outcome"), Out.Knowledge.Outcome) && ReadId(O, TEXT("skipped"), Out.Knowledge.Skipped);
+	}
+
+	// ADR 18.12.26d D7: decoded only; the agenda is written even when empty.
+	bool DialogueShifted(const FObjectPtr& O, FLingaraDecodedEvent& Out)
+	{
+		return ReadId(O, TEXT("dialogue"), Out.Shift.Dialogue) && O->TryGetStringArrayField(TEXT("agenda"), Out.Shift.Agenda)
+			&& O->TryGetStringField(TEXT("plan"), Out.Shift.Plan);
+	}
+
 	bool Error(const FObjectPtr& O, FLingaraDecodedEvent& Out)
 	{
 		return ReadError(OptObject(O, TEXT("error")), Out.Error);
@@ -165,6 +180,8 @@ namespace
 		{TEXT("dialogue_planned"), ELingaraDecodedType::DialoguePlanned, &DialoguePlanned},
 		{TEXT("dialogue_loaded"), ELingaraDecodedType::DialogueLoaded, &DialogueLoaded},
 		{TEXT("dialogue_load_failed"), ELingaraDecodedType::DialogueLoadFailed, &DialogueLoadFailed},
+		{TEXT("dialogue_knowledge"), ELingaraDecodedType::DialogueKnowledge, &DialogueKnowledge},
+		{TEXT("dialogue_shifted"), ELingaraDecodedType::DialogueShifted, &DialogueShifted},
 		{TEXT("error"), ELingaraDecodedType::Error, &Error},
 		{TEXT("log"), ELingaraDecodedType::Log, &Log},
 		{TEXT("update_available"), ELingaraDecodedType::UpdateAvailable, &UpdateAvailable},

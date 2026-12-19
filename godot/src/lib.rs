@@ -4,8 +4,10 @@
 //!
 //! `convert.rs`, `commands.rs`, `config.rs`, `token.rs`, `port.rs`,
 //! `pump.rs` and `binding.rs` hold no Godot type, so `cargo test` covers
-//! them; `variant.rs`, `embed_node.rs` and the three `node_*` files are the
-//! Godot surface the in-engine tests reach.
+//! them, as it covers `knowledge.rs`'s `directory` over a fake file system;
+//! `variant.rs`, `embed_node.rs`, the three `node_*` files and
+//! `knowledge.rs`'s `GodotFiles` are the Godot surface the in-engine tests
+//! reach.
 
 use godot::init::{ExtensionLibrary, InitStage, gdextension};
 
@@ -14,6 +16,7 @@ mod commands;
 mod config;
 mod convert;
 mod embed_node;
+mod knowledge;
 mod node_graph;
 mod node_methods;
 mod node_practice;

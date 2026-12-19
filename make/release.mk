@@ -119,8 +119,8 @@ RELEASE_CONTAINER_ENV := -e HOME=/work/target/container/home -e CARGO_HOME=/work
   -e RUSTUP_HOME=/work/target/container/rustup
 RELEASE_CONTAINER_SETUP := export PATH="/work/target/container/cargo/bin:/opt/python/cp312-cp312/bin:$$PATH" && \
   mkdir -p "$$HOME" && \
-  { command -v rustup >/dev/null || curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --no-modify-path; } && \
-  rustup toolchain install stable $(GODOT_TOOLCHAIN) --profile minimal && \
+  { command -v rustup >/dev/null || curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain $(RUST_TOOLCHAIN) --no-modify-path; } && \
+  rustup toolchain install $(sort $(RUST_TOOLCHAIN) $(GODOT_TOOLCHAIN)) --profile minimal && \
   python3 -m pip install --quiet --user ziglang && \
   { command -v cargo-zigbuild >/dev/null || cargo install cargo-zigbuild --locked; }
 
@@ -241,6 +241,7 @@ check-release-tree: $(RELEASE_MANIFEST)
 check-release-tools:
 	bash tools/release/check_package_test.sh
 	bash tools/release/prove_install_test.sh
+	bash tools/release/check_toolchain_pins_test.sh
 
 help-release:
 	@echo ""
@@ -257,5 +258,21 @@ help-release:
 	@echo "  make unreal-bundle               - K5's per-engine zips in one bundle"
 	@echo "  make check-release-tree          - languages.toml agrees with the tree"
 	@echo "  make check-release-tools         - check-package.sh and prove-install.sh, offline"
+	@echo "  make check-toolchain-pins        - The workflows install RUST_TOOLCHAIN and GDTOOLKIT_VERSION, nothing floats"
+	@echo "  make release-precheck            - What a release must pass here before it is snapshotted"
 
 HELP_SECTIONS += release
+
+## Every `toolchain:` the workflows install is RUST_TOOLCHAIN (or an MSRV
+## job's own), none floats on @stable, and every gdtoolkit is GDTOOLKIT_VERSION
+## (ADR 18.12.26m).
+.PHONY: check-toolchain-pins release-precheck
+check-toolchain-pins:
+	bash tools/release/check-toolchain-pins.sh --workflows .github/workflows "$(RUST_TOOLCHAIN)" "$(GDTOOLKIT_VERSION)"
+	bash tools/release/check-toolchain-pins.sh --cargo "$(CARGO)" "$(RUST_TOOLCHAIN)"
+
+## What a release must pass on this machine before the batch driver snapshots
+## it (the driver's release precheck): the Rust lanes on RUST_TOOLCHAIN and
+## gdlint at GDTOOLKIT_VERSION. Not every language: those stay staging CI's.
+release-precheck:
+	$(MAKE) --no-print-directory check-toolchain-pins test-core test-ffi clippy-kotlin clippy-bevy lint-godot

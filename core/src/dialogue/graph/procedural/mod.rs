@@ -11,6 +11,8 @@
 //! turn, a fact and a snapshot read it unchanged; this holds the rest of the
 //! run beside it.
 
+mod adapt;
+mod adapt_check;
 mod frontier;
 pub(crate) mod load;
 pub(crate) mod plan;
@@ -18,6 +20,7 @@ mod termination;
 
 use std::sync::Arc;
 
+use lingara_dialogue_ir::knowledge::CheckedKnowledge;
 use lingara_dialogue_ir::procedural::{PlanFragment, ProceduralDialogue};
 use serde_json::Value;
 
@@ -25,6 +28,7 @@ use crate::dialogue::graph::{GraphState, Step, log};
 use crate::dialogue::window::Window;
 use crate::types::{CrossedVia, LogLevel, ProceduralProgress, ProceduralSnapshot, TracedBeat, VisitedBeat};
 
+use adapt::Adapting;
 use plan::{Asked, Landed};
 
 /// The planner reads the last 16 beats crossed (3.11.26i's bound on the wire).
@@ -62,6 +66,18 @@ pub(crate) struct ProceduralRun {
     /// A `400`, `403` or `404` turned planning off for this run (D3).
     plans_off: bool,
     slot: Slot,
+    /// What the load read of the `knowledge` file, kept until the first plan
+    /// lands and opens the run again, so a run reads it once (ADR 18.12.26h §3).
+    knowledge: Option<Arc<CheckedKnowledge>>,
+    /// An adaptive run's model and spent budget (ADR 18.12.26d D1): `Some`
+    /// exactly when the document is adaptive.
+    adaptive: Option<Adapting>,
+}
+
+/// A finished turn, as its settle point reads it: the topic the judge named,
+/// which the turn sent and held until `done` (ADR 18.12.26d D3).
+pub(crate) struct Finished<'a> {
+    pub topic: Option<&'a str>,
 }
 
 /// What one settle point did to the run.
@@ -72,19 +88,34 @@ struct Moved {
 }
 
 impl ProceduralRun {
-    fn new(doc: Arc<ProceduralDialogue>, npc: String, frontier: PlanFragment, progress: ProceduralProgress) -> Self {
-        let document = canonical(&doc);
-        Self { doc, document, npc, frontier, progress, asked_here: false, crossed: false, plans_off: false, slot: Slot::Idle }
+    fn new(doc: Arc<ProceduralDialogue>, npc: String, frontier: PlanFragment, progress: ProceduralProgress, adaptive: Option<Adapting>) -> Self {
+        // An adaptive run's body carries the whole adaptive text, drives included (D1).
+        let document = adaptive.as_ref().map_or_else(|| canonical(&doc), Adapting::document);
+        let slot = Slot::Idle;
+        Self { doc, document, npc, frontier, progress, asked_here: false, crossed: false, plans_off: false, slot, knowledge: None, adaptive }
     }
 
+    /// The frontier and progress a game saves; an adaptive run adds its model,
+    /// shift count and goals met as `progress.adaptive` (D2).
     pub fn snapshot(&self) -> ProceduralSnapshot {
-        ProceduralSnapshot { frontier: serde_json::to_string(&self.frontier).unwrap_or_default(), progress: self.progress.clone() }
+        let mut progress = self.progress.clone();
+        progress.adaptive = self.adaptive.as_ref().map(Adapting::progress);
+        ProceduralSnapshot { frontier: serde_json::to_string(&self.frontier).unwrap_or_default(), progress }
     }
 
-    /// D3's settle point after a turn (`finished`) or an idle change, over the
+    /// The open topics a turn offering edges sends, as `{id, about}`: `None`
+    /// for a procedural run, which never sends them (ADR 18.12.26d D3).
+    pub fn turn_topics(&self, graph: &GraphState) -> Option<Vec<(String, String)>> {
+        self.adaptive.as_ref().map(|adapting| adapting.topics(&self.open_topics(graph)))
+    }
+
+    /// D3's settle point after a turn (`turn`) or an idle change, over the
     /// `steps` of its crossing and auto-run, `before` being the checkpoint it
-    /// started on: steps (1)–(5). Answers the plan body to send, if any.
-    pub fn settle(&mut self, graph: &mut GraphState, before: &str, steps: &mut Vec<Step>, finished: bool, window: &Window) -> Option<Value> {
+    /// started on: steps (1)–(5), with an adaptive run's step at (3a) and its
+    /// `DialogueShifted` at (6) (ADR 18.12.26d D3, D7). Answers the plan body
+    /// to send, if any.
+    pub fn settle(&mut self, graph: &mut GraphState, before: &str, steps: &mut Vec<Step>, turn: Option<Finished<'_>>, window: &Window) -> Option<Value> {
+        let finished = turn.is_some();
         if finished {
             self.progress.turns = self.progress.turns.saturating_add(1);
         }
@@ -96,12 +127,19 @@ impl ProceduralRun {
         if self.end(graph, ending, steps) {
             return None;
         }
+        if let Some(turn) = &turn {
+            self.step_model(graph, steps, turn.topic);
+        }
         // Only a held answer is taken; a call still in flight stays in its slot.
         match std::mem::replace(&mut self.slot, Slot::Idle) {
             Slot::Held(asked, landed) => self.apply(graph, asked, landed, steps),
             other => self.slot = other,
         }
-        self.next_plan(graph, window)
+        let judged = self.judge_shift();
+        let reason = self.trigger(graph);
+        let plan = reason.map(|reason| self.ask(reason, graph, window));
+        self.shifted(judged, reason, graph.ended(), steps);
+        plan
     }
 
     /// An answer that landed while no turn is in flight: (4), then (3) and (5).

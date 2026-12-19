@@ -1,0 +1,24 @@
+{
+  "refuse": [
+    { "case": "no_drives", "path": "adaptive.drives", "rule": "bound" },
+    { "case": "nine_drives", "path": "adaptive.drives", "rule": "bound" },
+    { "case": "drive_names_no_goal", "path": "adaptive.drives[3].goal", "rule": "unknown_target" },
+    { "case": "drive_names_no_topic", "path": "adaptive.drives[3].topic", "rule": "unknown_target" },
+    { "case": "drive_twice", "path": "adaptive.drives[3].topic", "rule": "duplicate_id" },
+    { "case": "drive_twice_across_kinds", "path": "adaptive.drives[3].goal", "rule": "duplicate_id" },
+    { "case": "weight_out_of_range", "path": "adaptive.drives[0].weight", "rule": "number_range" },
+    { "case": "threshold_zero", "path": "adaptive.adapt.threshold", "rule": "number_range" },
+    { "case": "threshold_over_agenda", "path": "adaptive.adapt.threshold", "rule": "number_range" },
+    { "case": "threshold_over_drives", "path": "adaptive.adapt.threshold", "rule": "number_range" },
+    { "case": "budget_over_max_beats", "path": "adaptive.adapt.budget", "rule": "number_range" },
+    { "case": "budget_over_ceiling", "path": "adaptive.adapt.budget", "rule": "number_range" }
+  ],
+  "accept": [
+    "budget_zero",
+    "budget_at_max_beats",
+    "budget_at_ceiling",
+    "threshold_one",
+    "threshold_at_agenda",
+    "weights_at_edges"
+  ]
+}

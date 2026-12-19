@@ -1333,7 +1333,7 @@ dependencies = [
 
 [[package]]
 name = "bevy_lingara"
-version = "0.3.0-alpha.6"
+version = "0.3.0-alpha.7"
 dependencies = [
  "bevy",
  "lingara-embed",
@@ -4324,9 +4324,9 @@ checksum = "d4a5ff6bcca6c4867b1c4fd4ef63e4db7436ef363e0ad7531d1558856bae64f4"
 
 [[package]]
 name = "lingara"
-version = "0.3.0-alpha.1"
+version = "0.3.0-alpha.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "97e78cee262f1dc017cc56acc720a6c44f29abcab93e5a380d919fd81ff5da96"
+checksum = "f09ee2ce76e236129819059a268b7db853a0d49b666a464b08da83728aa85021"
 dependencies = [
  "base64 0.22.1",
  "bytes",
@@ -4350,7 +4350,7 @@ dependencies = [
 
 [[package]]
 name = "lingara-dialogue-ir"
-version = "0.3.0-alpha.6"
+version = "0.3.0-alpha.7"
 dependencies = [
  "rusqlite",
  "schemars",
@@ -4360,7 +4360,7 @@ dependencies = [
 
 [[package]]
 name = "lingara-embed"
-version = "0.3.0-alpha.6"
+version = "0.3.0-alpha.7"
 dependencies = [
  "axum",
  "bytes",
@@ -4369,6 +4369,7 @@ dependencies = [
  "lingara-dialogue-ir",
  "log",
  "reqwest",
+ "rusqlite",
  "schemars",
  "serde",
  "serde_json",
@@ -4426,7 +4427,7 @@ dependencies = [
 
 [[package]]
 name = "lingara-embed-ffi"
-version = "0.3.0-alpha.6"
+version = "0.3.0-alpha.7"
 dependencies = [
  "cbindgen",
  "lingara-embed",
@@ -4447,7 +4448,7 @@ dependencies = [
 
 [[package]]
 name = "lingara-embed-uniffi"
-version = "0.3.0-alpha.6"
+version = "0.3.0-alpha.7"
 dependencies = [
  "lingara-embed",
  "serde",
@@ -4475,7 +4476,7 @@ dependencies = [
 
 [[package]]
 name = "lingara_godot"
-version = "0.3.0-alpha.6"
+version = "0.3.0-alpha.7"
 dependencies = [
  "godot",
  "lingara-embed",

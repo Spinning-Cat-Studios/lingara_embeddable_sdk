@@ -7,9 +7,12 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use lingara_dialogue_ir::AdaptiveDialogue;
+use lingara_dialogue_ir::knowledge::CheckedKnowledge;
 use lingara_dialogue_ir::procedural::{GAME_WORDING, PlanFragment, ProceduralDialogue, expand, seed, within_spec_restored};
 use serde_json::Value;
 
+use super::adapt::Adapting;
 use super::plan::Landed;
 use super::{ProceduralRun, Slot, beat_of};
 use crate::dialogue::Dialogue;
@@ -40,28 +43,52 @@ fn npc_id(doc: &ProceduralDialogue, session: &GraphSession) -> String {
 }
 
 /// Opens a run of `doc` for `session`, the facts `held` while a stored
-/// document was fetched applied after the session's.
-pub(in crate::dialogue) fn open(doc: Arc<ProceduralDialogue>, mut session: GraphSession, held: &[(String, FactValue)]) -> Result<Opened, EmbedError> {
+/// document was fetched applied after the session's. `knowledge` is what the
+/// load read (ADR 18.12.26h §3): the run keeps it, so its first plan landing
+/// opens the run again without reading the file again. `adaptive` is the
+/// whole document when `doc` is an adaptive one's base (ADR 18.12.26d D1):
+/// one `open` and one restore path for both kinds.
+pub(in crate::dialogue) fn open(
+    doc: Arc<ProceduralDialogue>,
+    mut session: GraphSession,
+    held: &[(String, FactValue)],
+    knowledge: Knowledge,
+    adaptive: Option<Arc<AdaptiveDialogue>>,
+) -> Result<Opened, EmbedError> {
     let (frontier, progress) = (session.frontier.take(), session.progress.take());
     let npc = npc_id(&doc, &session);
+    let read = Read { knowledge, adaptive };
     match frontier {
-        Some(frontier) => restore(doc, npc, session, held, Saved { frontier, progress }),
+        Some(frontier) => restore(doc, npc, session, held, Saved { frontier, progress, read }),
         None if progress.is_some() => Err(invalid("`progress` restores only with its `frontier`")),
         None if session.checkpoint.is_some() => Err(invalid("a procedural run resumes at a `checkpoint` only with its saved `frontier`")),
-        None => fresh(doc, npc, session, held),
+        None => fresh(doc, npc, session, held, read),
     }
+}
+
+/// What a load read of the dialogue's `knowledge` file, if it was good.
+type Knowledge = Option<Arc<CheckedKnowledge>>;
+
+/// What a load holds beside the base: the knowledge it read, and the whole
+/// adaptive document when there is one.
+struct Read {
+    knowledge: Knowledge,
+    adaptive: Option<Arc<AdaptiveDialogue>>,
 }
 
 /// D1: the session is checked over the seed's expansion now, so a bad cast
 /// member or fact is refused before anything is sent, and the `start` plan
-/// reads its topics and goals over the same facts.
-fn fresh(doc: Arc<ProceduralDialogue>, npc: String, session: GraphSession, held: &[(String, FactValue)]) -> Result<Opened, EmbedError> {
+/// reads its topics and goals over the same facts. An adaptive run starts
+/// A0's model, which the `start` ask carries.
+fn fresh(doc: Arc<ProceduralDialogue>, npc: String, session: GraphSession, held: &[(String, FactValue)], read: Read) -> Result<Opened, EmbedError> {
+    let Read { knowledge, adaptive } = read;
     let seeded = seed(&doc, &npc, "p1");
     let ir = expand(&doc, &npc, &seeded).map_err(invalid)?;
-    let (state, config) = open_run(Arc::new(ir), session.clone(), held)?;
+    let (state, config) = open_run(Arc::new(ir), session.clone(), held, knowledge.clone())?;
     let window = Window::from_supplied(session.window.clone());
     let progress = ProceduralProgress { next_prefix: 1, ..ProceduralProgress::default() };
-    let mut run = ProceduralRun::new(doc, npc, seeded, progress);
+    let mut run = ProceduralRun::new(doc, npc, seeded, progress, adaptive.map(Adapting::fresh));
+    run.knowledge = knowledge;
     let plan = run.ask("start", &state, &window);
     let mut dialogue = Dialogue::loading(config, Pending { session, held: held.to_vec() });
     dialogue.procedural = Some(run);
@@ -72,12 +99,14 @@ fn fresh(doc: Arc<ProceduralDialogue>, npc: String, session: GraphSession, held:
 struct Saved {
     frontier: String,
     progress: Option<ProceduralProgress>,
+    /// Not saved: what this restore's load read (a restore is a load).
+    read: Read,
 }
 
 /// D9: a saved frontier, checked by `within_spec_restored`, at its required
-/// checkpoint, with its counters and trace.
+/// checkpoint, with its counters and trace, and an adaptive run's model.
 fn restore(doc: Arc<ProceduralDialogue>, npc: String, session: GraphSession, held: &[(String, FactValue)], saved: Saved) -> Result<Opened, EmbedError> {
-    let Saved { frontier: text, progress } = saved;
+    let Saved { frontier: text, progress, read: Read { knowledge, adaptive } } = saved;
     let frontier: PlanFragment = serde_json::from_str(&text).map_err(|e| invalid(format!("the saved frontier does not read as a fragment: {e}")))?;
     within_spec_restored(&doc, &npc, &frontier, &GAME_WORDING).map_err(|e| invalid(format!("the saved frontier is refused: {e}")))?;
     let Some(checkpoint) = session.checkpoint.clone() else { return Err(invalid("a saved `frontier` restores only with its `checkpoint`")) };
@@ -86,20 +115,43 @@ fn restore(doc: Arc<ProceduralDialogue>, npc: String, session: GraphSession, hel
         return Err(invalid(format!("the saved frontier's expansion has no checkpoint `{checkpoint}`")));
     }
     let current = beat_of(&checkpoint).to_owned();
-    let progress = match progress {
-        Some(saved) => checked(saved, &current, doc.procedural.termination.max_beats)?,
-        None => first_progress(&frontier, &current),
-    };
-    let mut progress = progress;
+    let (mut progress, adapting) = resumed(doc.procedural.termination.max_beats, &frontier, &current, progress, adaptive)?;
     progress.next_prefix = progress.next_prefix.max(past_prefixes(&frontier)).max(1);
-    let (mut state, config) = open_run(Arc::new(ir), session, held)?;
-    let mut run = ProceduralRun::new(doc, npc, frontier, progress);
+    let (mut state, config) = open_run(Arc::new(ir), session, held, knowledge.clone())?;
+    let mut run = ProceduralRun::new(doc, npc, frontier, progress, adapting);
+    run.knowledge = knowledge;
     let mut dialogue = Dialogue::new(config, None);
     let mut steps = state.start();
-    let plan = run.settle(&mut state, &checkpoint, &mut steps, false, &dialogue.window);
+    let plan = run.settle(&mut state, &checkpoint, &mut steps, None, &dialogue.window);
     dialogue.phase = if state.ended() { DialoguePhase::Ended } else { DialoguePhase::Idle };
     (dialogue.graph, dialogue.procedural) = (Some(state), Some(run));
     Ok(Opened { dialogue, steps, plan })
+}
+
+/// The restored counters and, for an adaptive run, its model (ADR 18.12.26d
+/// D2). An adaptive run restores only with `progress` and its `adaptive`
+/// text, so dropping a member can never refill its budget; `adaptive` on a
+/// procedural document is refused too.
+fn resumed(
+    max_beats: u16,
+    frontier: &PlanFragment,
+    current: &str,
+    saved: Option<ProceduralProgress>,
+    adaptive: Option<Arc<AdaptiveDialogue>>,
+) -> Result<(ProceduralProgress, Option<Adapting>), EmbedError> {
+    let Some(mut saved) = saved else {
+        if adaptive.is_some() {
+            return Err(invalid("an adaptive run restores only with its `progress`, which carries its model and spent budget"));
+        }
+        return Ok((first_progress(frontier, current), None));
+    };
+    let adapting = match (saved.adaptive.take(), adaptive) {
+        (Some(text), Some(doc)) => Some(Adapting::restored(doc, &text)?),
+        (None, Some(_)) => return Err(invalid("an adaptive run's `progress` must carry its `adaptive` text")),
+        (Some(_), None) => return Err(invalid("`progress.adaptive` restores only an adaptive dialogue")),
+        (None, None) => None,
+    };
+    Ok((checked(saved, current, max_beats)?, adapting))
 }
 
 /// A frontier restored with no `progress`: zero counters, and a one-entry
@@ -182,12 +234,13 @@ fn started(d: &mut Dialogue, landed: Landed) -> Result<(Vec<Step>, Option<Value>
     let mut session = pending.session;
     (session.level, session.scene, session.checkpoint) = (d.config.level, d.config.scene.clone(), None);
     session.facts = session.facts.into_iter().chain(pending.held).collect::<BTreeMap<_, _>>();
-    let (mut state, config) = open_run(Arc::new(ir), session, &[])?;
+    // The knowledge the load read, handed on: a run reads its file once (ADR 18.12.26h §3).
+    let (mut state, config) = open_run(Arc::new(ir), session, &[], run.knowledge.clone())?;
     let anchor = state.current().id.clone();
     run.asked_here = true;
     let _ = run.enter(beat_of(&anchor), CrossedVia::Start);
     let mut started = state.start();
-    let plan = run.settle(&mut state, &anchor, &mut started, false, &d.window);
+    let plan = run.settle(&mut state, &anchor, &mut started, None, &d.window);
     steps.extend(started);
     // No turn runs while loading, so the window is still the session's.
     *d = Dialogue::new(config, None);

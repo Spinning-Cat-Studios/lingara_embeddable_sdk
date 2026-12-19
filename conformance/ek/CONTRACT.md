@@ -161,6 +161,32 @@ Every binding over the core replays every case through its own surface.
   answers `json` (`{status: planned, fragment}` or `{status: kept, reason}`),
   and `fault.delay_ms` holds the answer back so it can land while a turn
   streams.
+- **EK15 — an adaptive run plans as a procedural run does, plus a `shift`
+  under budget, and every plan carries the agenda** (ADR 18.12.26d). A
+  `dialogue_load` of a `dialogue.v3` document of `kind: adaptive` runs as
+  EK14's procedural run, and every plan body carries `agenda`, the drive ids
+  in order (`[]` when every drive is settled). A turn that offers edges
+  carries `checkpoint.topics`, the open topics as `{id, about}`; one that
+  offers none carries no `topics`. A turn's `topic` frame is held until
+  `done`. A topic that moves the agenda past the threshold asks one `shift`
+  plan from the current beat with the frontier, and `dialogue_shifted` says
+  `asked`; a crossing at the same turn asks `crossed` instead and says
+  `carried`; a shift while a plan is in flight asks nothing, is not queued,
+  and says `in_flight`; a spent budget asks nothing and says `spent`; and a
+  dark planner (`404`) walks the seed and says `off`. The topic is scripted
+  as a turn frame, `{ event: topic, data: { id } }`. The restore rules are
+  the core's unit tests, not cases: a case would write the model's text by
+  hand.
+- **EK16 — a dialogue with `knowledge` runs as today when its file cannot be
+  read, and says so once** (ADR 18.12.26h). A `dialogue_load` of a
+  `dialogue.v3` document carrying `knowledge`, on a handle with no
+  `knowledge_dir`, emits one `dialogue_knowledge` with `outcome:
+  no_directory` and `skipped: 0` before the first `checkpoint_reached` (a
+  procedural run before its first `dialogue_planned`), and its turn sends
+  each `may_disclose` key's `default`, exactly as the same document without
+  the member. EK15 is roadmap A's (ADR 18.12.26d); the list is closed, not a
+  sequence. There is no positive case: the value rule is the core's, proved
+  by its unit tests, so no harness carries a directory or a file.
 
 ## The host script
 

@@ -1,13 +1,13 @@
 PATH
   remote: ..
   specs:
-    lingara-embed (0.3.0.pre.alpha.6)
-      lingara (>= 0.3.0.pre.alpha.1, < 0.4)
+    lingara-embed (0.3.0.pre.alpha.7)
+      lingara (>= 0.3.0.pre.alpha.3, < 0.4)
 
 GEM
   remote: https://rubygems.org/
   specs:
-    lingara (0.3.0.pre.alpha.1)
+    lingara (0.3.0.pre.alpha.3)
     rack (3.2.7)
     rackup (2.3.1)
       rack (>= 3)

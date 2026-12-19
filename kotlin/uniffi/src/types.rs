@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 
 pub use crate::config::{EmbedConfig, Header, SecretString, TokenSourceConfig};
 pub use crate::graph::{
-    AtomKind, FactValue, GraphSession, GraphSnapshot, NpcLanguage, PlanKeptReason, PlanOutcome, ProceduralProgress, ProceduralSnapshot, TracedBeat,
+    AtomKind, FactValue, GraphSession, GraphSnapshot, KnowledgeOutcome, NpcLanguage, PlanKeptReason, PlanOutcome, ProceduralProgress, ShiftPlan, ProceduralSnapshot, TracedBeat,
     VisitedBeat,
 };
 pub use crate::records::*;
@@ -106,6 +106,12 @@ tagged! {
         DialogueLoaded { dialogue: i64, dialogue_id: String, rev: i64 },
         /// A stored dialogue could not load; its id is gone.
         DialogueLoadFailed { dialogue: i64, error: EmbedError },
+        /// Once per load of a dialogue with `knowledge` (ADR 18.12.26h §6): what its file held.
+        /// `skipped` counts the rows a `loaded` file skipped; `detail` says why a file is `invalid`.
+        DialogueKnowledge { dialogue: i64, database: String, outcome: KnowledgeOutcome, skipped: i64, detail: Option<String> },
+        /// An adaptive run's agenda moved (ADR 18.12.26d D7); `plan` says what
+        /// the planner was doing.
+        DialogueShifted { dialogue: i64, agenda: Vec<String>, plan: ShiftPlan },
         Error { error: EmbedError },
         Log { level: LogLevel, target: String, message: String },
         /// Once per handle: a newer or better embed version (ADR 30.10.26p). Never for the player's screen.

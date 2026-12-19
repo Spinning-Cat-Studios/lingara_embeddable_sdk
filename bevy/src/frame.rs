@@ -14,7 +14,7 @@ use lingara_embed::{Command, CommandOutcome, DialogueId, EmbedError, EmbedEvent,
 
 use crate::core::{Lingara, closed};
 use crate::messages::{
-    LingaraError, LingaraEventReceived, LingaraRawEvent, LingaraStatus, LingaraTokenNeeded, LingaraUpdateAvailable, WorldContextChanged,
+    DialogueKnowledge, LingaraError, LingaraEventReceived, LingaraRawEvent, LingaraStatus, LingaraTokenNeeded, LingaraUpdateAvailable, WorldContextChanged,
     WorldContextSent,
 };
 use crate::plugin::Settings;
@@ -77,9 +77,15 @@ fn route(world: &mut World, event: EmbedEvent) {
         EmbedEvent::DialogueEnded { dialogue, outcome, checkpoint, trace, .. } => dialogue::on_ended(world, dialogue, outcome, checkpoint, trace),
         // A procedural NPC's plan (ADR 3.11.26j D10).
         EmbedEvent::DialoguePlanned { dialogue, outcome, checkpoints, reason } => dialogue::on_planned(world, dialogue, outcome, checkpoints, reason),
+        // An adaptive NPC's agenda (ADR 18.12.26d D7).
+        EmbedEvent::DialogueShifted { dialogue, agenda, plan } => dialogue::on_shifted(world, dialogue, agenda, plan),
         // A stored dialogue's load (ADR 28.10.26i D5), typed by H1 (ADR 3.11.26f §5).
         EmbedEvent::DialogueLoaded { dialogue, dialogue_id, rev } => dialogue::on_loaded(world, dialogue, dialogue_id, rev),
         EmbedEvent::DialogueLoadFailed { dialogue, error } => dialogue::on_load_failed(world, dialogue, error),
+        // What a load found of its knowledge file (ADR 18.12.26h §11).
+        EmbedEvent::DialogueKnowledge { dialogue, database, outcome, skipped, detail } => {
+            dialogue::on_knowledge(world, dialogue, |entity| DialogueKnowledge { entity, database, outcome, skipped, detail })
+        }
         EmbedEvent::Error { error } => on_error(world, error),
         EmbedEvent::Closed { reason } => lifecycle::on_closed(world, reason),
         _ => {}

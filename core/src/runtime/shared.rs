@@ -12,6 +12,7 @@ use crate::dialogue::graph::DialogueCache;
 use crate::error::{Diagnostics, EmbedError};
 use crate::events::StreamControl;
 use crate::ids::Ids;
+use crate::knowledge::KnowledgeSource;
 use crate::practice::Practice;
 use crate::queue::{Outbox, Queue};
 use crate::runtime::IoThread;
@@ -32,6 +33,8 @@ pub(crate) struct Shared {
     pub dialogues: Dialogues,
     /// Stored dialogues by store id (ADR 28.10.26i D3).
     pub dialogue_cache: DialogueCache,
+    /// Where a dialogue's `knowledge` file is read from, once per load (ADR 18.12.26h §1).
+    pub knowledge: Arc<dyn KnowledgeSource>,
 }
 
 impl Shared {

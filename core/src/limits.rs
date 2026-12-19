@@ -70,5 +70,9 @@ pub const STALE_MARGIN_SECS: u64 = 60;
 pub const DIALOGUE_ACTIVE_TTL_MS: u64 = 300_000;
 /// Stored dialogues a handle keeps parsed, the least recently used dropped first.
 pub const DIALOGUE_CACHE_MAX_ENTRIES: usize = 32;
+/// The rows a knowledge file may hold for one dialogue, per row table (ADR
+/// 18.12.26h §2): 8 NPCs × 32 facts with room for 16 ranked entries each. A
+/// table past it makes the file `invalid`; it is never truncated.
+pub const KNOWLEDGE_ROWS_MAX: usize = 4096;
 /// The only token a game binary may hold.
 pub const EMBED_TOKEN_PREFIX: &str = "lgr_et_";

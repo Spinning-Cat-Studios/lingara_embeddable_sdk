@@ -158,7 +158,7 @@ namespace Lingara.Embed.Tests
         }
 
         /// <summary>3.11.26g's ferryman, written with the C# procedural builder; <paramref name="edit"/> changes one part.</summary>
-        private static ProceduralBuilder Ferryman(Func<ProceduralBuilder, ProceduralBuilder>? edit = null)
+        internal static ProceduralBuilder Ferryman(Func<ProceduralBuilder, ProceduralBuilder>? edit = null)
         {
             var built = new ProceduralBuilder("the_ferryman", "The player needs to cross the river before dark")
                 .Title("The ferryman").Pedagogy(Pedagogy.Subtle)

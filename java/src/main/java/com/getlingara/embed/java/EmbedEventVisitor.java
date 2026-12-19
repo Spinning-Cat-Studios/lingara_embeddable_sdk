@@ -36,6 +36,15 @@ public interface EmbedEventVisitor<R> {
   /** A stored dialogue could not load; its id is gone. */
   R dialogueLoadFailed(EmbedEvent.DialogueLoadFailed event);
 
+  /**
+   * Once per load of a dialogue with {@code knowledge} (ADR 18.12.26h): what its file held, or why
+   * the run goes on without it.
+   */
+  R dialogueKnowledge(EmbedEvent.DialogueKnowledge event);
+
+  /** An adaptive run's agenda moved (ADR 18.12.26d D7); {@code plan} names the planner's state. */
+  R dialogueShifted(EmbedEvent.DialogueShifted event);
+
   R error(EmbedEvent.Error event);
 
   R log(EmbedEvent.Log event);

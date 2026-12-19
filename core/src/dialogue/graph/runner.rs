@@ -12,6 +12,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use lingara_dialogue_ir::knowledge::CheckedKnowledge;
 use lingara_dialogue_ir::{Checkpoint, DialogueIr, Edge, FactValue, NpcProfile, limits, predicate};
 
 use crate::dialogue::graph::{Step, facts, log};
@@ -22,6 +23,11 @@ use crate::types::{ABANDONED, CrossedVia, GraphSnapshot, LogLevel};
 #[path = "runner_frontier.rs"]
 mod frontier;
 
+// The knowledge a load read (ADR 18.12.26h §3): held and read, in a child
+// for the same reason.
+#[path = "runner_knowledge.rs"]
+mod held;
+
 pub(crate) struct GraphState {
     /// Validated.
     ir: Arc<DialogueIr>,
@@ -31,12 +37,16 @@ pub(crate) struct GraphState {
     /// The game's values; defaults are read from the IR.
     facts: BTreeMap<String, FactValue>,
     outcome: Option<String>,
+    /// The dialogue's `knowledge` file, checked at load (ADR 18.12.26h §3):
+    /// read per turn by the value rule only, never by a predicate, and never
+    /// in the snapshot. `rebase` keeps it, as it keeps the facts.
+    knowledge: Option<Arc<CheckedKnowledge>>,
 }
 
 impl GraphState {
     /// A run of `ir` (validated) as cast member `npc`, at `checkpoint`.
     pub fn new(ir: Arc<DialogueIr>, npc: usize, checkpoint: usize) -> Self {
-        Self { ir, npc, checkpoint, facts: BTreeMap::new(), outcome: None }
+        Self { ir, npc, checkpoint, facts: BTreeMap::new(), outcome: None, knowledge: None }
     }
 
     pub fn ir(&self) -> &DialogueIr {

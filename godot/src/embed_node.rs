@@ -16,6 +16,7 @@ use serde_json::Value;
 use crate::binding::{Binding, Returns};
 use crate::commands;
 use crate::config::Props;
+use crate::knowledge;
 use crate::node_support::{forward_log, setting, start_embed};
 use crate::pump::LIBRARY;
 use crate::variant::{from_dictionary, to_variant};
@@ -43,6 +44,11 @@ pub struct LingaraEmbed {
     user_agent_suffix: GString,
     #[export]
     embed_version: GString,
+    /// The folder a dialogue's `knowledge` file is read from: `res://`
+    /// (copied to `user://` at start), `user://` or absolute; empty is none
+    /// (ADR 18.12.26h §8).
+    #[export]
+    knowledge_dir: GString,
     #[export]
     max_events_per_frame: i64,
     #[export]
@@ -68,6 +74,7 @@ impl INode for LingaraEmbed {
             log_level: GString::from(k1.log_level.as_str()),
             user_agent_suffix: GString::new(),
             embed_version: GString::new(),
+            knowledge_dir: setting("knowledge_dir", GString::new()),
             max_events_per_frame: 256,
             forward_logs: true,
             extra_config: VarDictionary::new(),
@@ -130,10 +137,18 @@ impl LingaraEmbed {
     /// A procedural run's plan landed: `accepted` or `kept`; `reason` is "" when accepted (D9).
     #[signal]
     fn dialogue_planned(dialogue: i64, outcome: GString, checkpoints: VarArray, reason: GString);
+    /// An adaptive run's agenda moved: its drive ids in order, and `plan`,
+    /// what the planner was doing (ADR 18.12.26d D7).
+    #[signal]
+    fn dialogue_shifted(dialogue: i64, agenda: VarArray, plan: GString);
     #[signal]
     fn dialogue_loaded(dialogue: i64, dialogue_id: GString, rev: i64);
     #[signal]
     fn dialogue_load_failed(dialogue: i64, error: VarDictionary);
+    /// Once per load of a dialogue with `knowledge`: what its file held
+    /// (ADR 18.12.26h §6). `detail` is "" unless the file is `invalid`.
+    #[signal]
+    fn dialogue_knowledge(dialogue: i64, database: GString, outcome: GString, skipped: i64, detail: GString);
     #[signal]
     fn error_raised(error: VarDictionary);
     #[signal]
@@ -196,6 +211,8 @@ impl LingaraEmbed {
             log_level: self.log_level.to_string(),
             user_agent_suffix: self.user_agent_suffix.to_string(),
             embed_version: self.embed_version.to_string(),
+            // At start, so a `res://` folder is copied once per start (ADR 18.12.26h §8).
+            knowledge_dir: knowledge::resolve(&self.knowledge_dir.to_string()),
             extra_config: from_dictionary(&self.extra_config),
         }
     }

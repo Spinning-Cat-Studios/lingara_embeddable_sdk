@@ -21,6 +21,7 @@ namespace Lingara.Embed.Json
             Beats = Int(v, "beats"),
             Turns = Int(v, "turns"),
             SinceCrossing = Int(v, "since_crossing"),
+            Adaptive = v.OptStr("adaptive"),
         };
 
         public static TracedBeat Traced(JsonValue v) => new TracedBeat

@@ -25,6 +25,7 @@ import com.getlingara.embed.TokenFetcher;
 import com.getlingara.embed.TokenSourceConfig;
 import com.getlingara.embed.UpdateAvailable;
 import com.getlingara.embed.WorldContext;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -243,6 +244,7 @@ public final class LingaraEmbedJava implements AutoCloseable {
     private LogLevel logLevel;
     private String userAgentSuffix;
     private String embedVersion;
+    private String knowledgeDir;
     private TokenFetcher tokenFetcher;
 
     private Builder() {}
@@ -322,22 +324,38 @@ public final class LingaraEmbedJava implements AutoCloseable {
       return this;
     }
 
+    /**
+     * The directory a dialogue's {@code knowledge} file is read from (ADR 18.12.26h), made absolute
+     * against the working directory; the core never creates it. On Android, pass what {@code
+     * LingaraKnowledge.install} returns. Unset, such a dialogue runs without its file and says
+     * {@code no_directory}.
+     */
+    public Builder knowledgeDir(Path knowledgeDir) {
+      this.knowledgeDir = knowledgeDir.toAbsolutePath().toString();
+      return this;
+    }
+
+    /** The config {@link #build()} starts the core with. */
+    EmbedConfig config() {
+      return new EmbedConfig(
+          baseUrl,
+          tokenSource,
+          apiVersion,
+          eventTypes,
+          resumeCursor,
+          streamOnStart,
+          queueCapacity,
+          tokenWaitTimeoutMs,
+          streamIdleTimeoutMs,
+          logLevel,
+          userAgentSuffix,
+          embedVersion,
+          knowledgeDir);
+    }
+
     /** Loads the natives and starts the core. */
     public LingaraEmbedJava build() {
-      EmbedConfig config =
-          new EmbedConfig(
-              baseUrl,
-              tokenSource,
-              apiVersion,
-              eventTypes,
-              resumeCursor,
-              streamOnStart,
-              queueCapacity,
-              tokenWaitTimeoutMs,
-              streamIdleTimeoutMs,
-              logLevel,
-              userAgentSuffix,
-              embedVersion);
+      EmbedConfig config = config();
       return new LingaraEmbedJava(
           Calls.call(() -> LingaraEmbed.startAs(KitSurface.JAVA, config, tokenFetcher)));
     }

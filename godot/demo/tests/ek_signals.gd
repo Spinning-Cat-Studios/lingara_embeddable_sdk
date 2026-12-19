@@ -20,8 +20,12 @@ const TYPES := {
 	"dialogue_ended": [TYPE_INT, TYPE_STRING, TYPE_STRING, TYPE_STRING],
 	"dialogue_traced": [TYPE_INT, TYPE_ARRAY],
 	"dialogue_planned": [TYPE_INT, TYPE_STRING, TYPE_ARRAY, TYPE_STRING],
+	# ADR 18.12.26d: (dialogue, agenda, plan).
+	"dialogue_shifted": [TYPE_INT, TYPE_ARRAY, TYPE_STRING],
 	"dialogue_loaded": [TYPE_INT, TYPE_STRING, TYPE_INT],
 	"dialogue_load_failed": [TYPE_INT, TYPE_DICTIONARY],
+	# ADR 18.12.26h: (dialogue, database, outcome, skipped, detail).
+	"dialogue_knowledge": [TYPE_INT, TYPE_STRING, TYPE_STRING, TYPE_INT, TYPE_STRING],
 	"error_raised": [TYPE_DICTIONARY],
 	"log_received": [TYPE_STRING, TYPE_STRING, TYPE_STRING],
 	"closed": [TYPE_STRING],
@@ -51,6 +55,8 @@ func _checker(name: String) -> Callable:
 			return func(a: Variant, b: Variant) -> void: _check(name, [a, b])
 		3:
 			return func(a: Variant, b: Variant, c: Variant) -> void: _check(name, [a, b, c])
+		5:
+			return func(a: Variant, b: Variant, c: Variant, d: Variant, e: Variant) -> void: _check(name, [a, b, c, d, e])
 	return func(a: Variant, b: Variant, c: Variant, d: Variant) -> void: _check(name, [a, b, c, d])
 
 

@@ -36,6 +36,30 @@ namespace Lingara.Embed
         Unparseable,
     }
 
+    /// <summary>
+    /// What an adaptive run's planner was doing when its agenda moved (ADR 18.12.26d D7):
+    /// the first of these that holds.
+    /// </summary>
+    public enum ShiftPlan
+    {
+        Unknown = -1,
+
+        /// <summary>Planning is off for this run.</summary>
+        Off,
+
+        /// <summary>A call was already in flight; the shift is not queued.</summary>
+        InFlight,
+
+        /// <summary>An <c>exhausted</c> or <c>crossed</c> plan was asked, and carries the agenda.</summary>
+        Carried,
+
+        /// <summary>The shift budget is spent.</summary>
+        Spent,
+
+        /// <summary>A <c>shift</c> plan was asked.</summary>
+        Asked,
+    }
+
     /// <summary>The five beat templates a procedural dialogue composes (ADR 3.11.26g §5).</summary>
     public enum AtomKind
     {
@@ -102,6 +126,12 @@ namespace Lingara.Embed
         public int Turns { get; init; }
 
         public int SinceCrossing { get; init; }
+
+        /// <summary>
+        /// An adaptive run's model, shifts and met topics (ADR 18.12.26d D9): opaque text, passed back as
+        /// it came. Null for a procedural run; an adaptive run refuses a restore without it.
+        /// </summary>
+        public string? Adaptive { get; init; }
     }
 
     /// <summary>

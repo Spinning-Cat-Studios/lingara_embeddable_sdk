@@ -25,6 +25,9 @@ pub struct Props {
     pub user_agent_suffix: String,
     /// ADR 30.10.26p: empty is none.
     pub embed_version: String,
+    /// ADR 18.12.26h §8: the absolute directory `knowledge.rs` resolved the
+    /// property to; empty is none.
+    pub knowledge_dir: String,
     pub extra_config: Value,
 }
 
@@ -40,6 +43,7 @@ impl Default for Props {
             log_level: k1.log_level.to_string(),
             user_agent_suffix: String::new(),
             embed_version: String::new(),
+            knowledge_dir: String::new(),
             extra_config: Value::Object(Map::new()),
         }
     }
@@ -84,6 +88,8 @@ impl Props {
         object.insert("user_agent_suffix".into(), user_agent(&self.user_agent_suffix).into());
         let embed_version = Some(self.embed_version.trim()).filter(|v| !v.is_empty());
         object.insert("embed_version".into(), embed_version.into());
+        let knowledge_dir = Some(self.knowledge_dir.trim()).filter(|v| !v.is_empty());
+        object.insert("knowledge_dir".into(), knowledge_dir.into());
         serde_json::from_value(Value::Object(object)).map_err(|e| refuse(format!("not a valid configuration: {e}")))
     }
 }

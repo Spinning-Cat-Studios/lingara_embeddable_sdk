@@ -191,6 +191,12 @@ fn endings_write_v2_and_shorthands_stay_v1() {
 /// 3.11.26g's ferryman, written with the procedural builder; `edit` changes
 /// one part so a refusal can be shown at its own path.
 pub(super) fn ferryman(edit: impl FnOnce(Procedural) -> Procedural) -> Result<ProceduralDialogue, IrError> {
+    ferryman_procedural(edit).build()
+}
+
+/// The ferryman's procedural builder, not yet built: what the adaptive
+/// builder wraps (ADR 18.12.26e).
+pub(super) fn ferryman_procedural(edit: impl FnOnce(Procedural) -> Procedural) -> Procedural {
     use AtomKind::{Close, Elicit, Open, Practise, Reveal};
     let built = Procedural::new("the_ferryman", "The player needs to cross the river before dark")
         .title("The ferryman")
@@ -217,7 +223,6 @@ pub(super) fn ferryman(edit: impl FnOnce(Procedural) -> Procedural) -> Result<Pr
         .prefer(Practise, 0.8)
         .horizon(2, 1, 10)
         .termination(Termination::new(40, 12).success("fare_agreed", "crossed").stall(6, "turned_back").on_limit("turned_back"))
-        .build()
 }
 
 fn canonical(doc: ProceduralDialogue) -> String {

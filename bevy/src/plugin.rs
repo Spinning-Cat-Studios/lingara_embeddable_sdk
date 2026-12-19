@@ -108,7 +108,9 @@ fn add_messages(app: &mut App) {
         .add_message::<CheckpointReached>()
         .add_message::<DialogueEnded>()
         .add_message::<DialoguePlanned>()
+        .add_message::<DialogueShifted>()
         .add_message::<DialogueLoaded>()
         .add_message::<DialogueLoadFailed>()
+        .add_message::<DialogueKnowledge>()
         .add_message::<NpcSetFact>();
 }

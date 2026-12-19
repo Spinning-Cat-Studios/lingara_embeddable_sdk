@@ -1,0 +1,42 @@
+id: ek15.a-topic-shift-asks-a-shift-plan
+behaviours: [EK15]
+tier: ek
+# A turn's topic that moves the agenda past the threshold asks one `shift`
+# plan (ADR 18.12.26d D5, D6): `river` rises over `paid_up` and `tea`, all
+# three positions move, so the run asks from the beat it is on, with the
+# frontier and the new agenda, and says `asked`.
+serve:
+  - route: { operation: planDialogue }
+    expect_request:
+      body: { reason: start, id_prefix: p1, agenda: [paid_up, tea, river] }
+    respond:
+      json: { status: planned, fragment: { anchor: p1_0, beats: [{ id: p1_0, atom: open, depth: 0, exits: [{ to: p1_1 }] }, { id: p1_1, atom: elicit, depth: 1, topic: tea, exits: [{ to: p1_2 }] }, { id: p1_2, atom: practise, depth: 2, topic: tea, goal: paid_up, exits: [{ to: p1_3 }] }, { id: p1_3, atom: close, depth: 3, sketch: true, ending: sold }] } }
+  - route: { operation: sendDialogueTurn }
+    expect_request:
+      body: { checkpoint: { id: p1_0, topics: [{ id: tea, about: the tea on offer }, { id: river, about: the river }] } }
+    respond:
+      sse:
+        - { event: delta, data: { text: 好 } }
+        - { event: topic, data: { id: river } }
+        - { event: done, data: {} }
+  - route: { operation: planDialogue }
+    expect_request:
+      body: { reason: shift, current: p1_0, id_prefix: p2, frontier: { anchor: p1_0 }, agenda: [river, paid_up, tea] }
+    respond:
+      json: { status: kept, reason: unavailable }
+host:
+  - start: { initial_token: lgr_et_conformance0001, config: { stream_on_start: false } }
+  - command:
+      type: dialogue_load
+      source:
+        type: ir
+        ir_json: '{"schema":"dialogue.v3","kind":"adaptive","id":"ek15_tea","pedagogy":"none","endings":[{"id":"sold"},{"id":"walked_off"}],"npcs":[{"id":"keeper","name":"Mei","persona":"a tea seller","disposition":{"suggestibility":0.5,"initiative":0.95}},{"id":"boy","name":"Bo"}],"facts":[{"key":"paid","type":"boolean","default":false},{"key":"warm","type":"boolean","default":false}],"procedural":{"premise":"The player wants a cup of tea","topics":[{"id":"tea","about":"the tea on offer"},{"id":"river","about":"the river"},{"id":"night","about":"the night market","when":"warm"}],"goals":[{"id":"paid_up","describe":"the tea is paid for","predicate":"paid","when":"The player pays."}],"atoms":[{"atom":"open"},{"atom":"elicit"},{"atom":"practise"},{"atom":"close"}],"horizon":{"plan_depth":2,"sketch_depth":1,"max_nodes":8},"termination":{"max_turns":20,"max_beats":6,"success":{"goal":"paid_up","ending":"sold"},"stall":{"turns":2,"ending":"walked_off"},"on_limit":"walked_off"}},"adaptive":{"drives":[{"goal":"paid_up","weight":0.5},{"topic":"tea","weight":0.45},{"topic":"river","weight":0.35}],"adapt":{"threshold":3}}}'
+      session: { npc: keeper, source_lang: en, target_lang: zh, level: 2 }
+  - poll_until: { event: checkpoint_reached, match: { checkpoint: p1_0, via: start }, within_ms: 3000 }
+  - command: { type: dialogue_say, dialogue: $last, line: 你好 }
+  - poll_until: { event: npc_turn, match: { update: { type: finished } }, within_ms: 2000 }
+  - poll_until: { event: dialogue_shifted, match: { agenda: [river, paid_up, tea], plan: asked }, within_ms: 2000 }
+  - poll_until: { event: dialogue_planned, match: { outcome: kept, reason: unavailable }, within_ms: 3000 }
+  - close: {}
+expect:
+  requests: { count: 3 }

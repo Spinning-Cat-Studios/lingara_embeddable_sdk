@@ -59,6 +59,12 @@ namespace Lingara.Embed.Events
                 Checkpoints = TypeDecoders.List(v["checkpoints"], c => c.AsString() ?? string.Empty),
                 Reason = v["reason"].IsNull ? (PlanKeptReason?)null : GraphWords.PlanKeptReasons.Parse(v.Str("reason")),
             },
+            ["dialogue_shifted"] = v => new EmbedEvent.DialogueShifted
+            {
+                Dialogue = new DialogueId(v.Long("dialogue")),
+                Agenda = TypeDecoders.List(v["agenda"], c => c.AsString() ?? string.Empty),
+                Plan = GraphWords.ShiftPlans.Parse(v.Str("plan")),
+            },
             ["dialogue_loaded"] = v => new EmbedEvent.DialogueLoaded
             {
                 Dialogue = new DialogueId(v.Long("dialogue")),
@@ -69,6 +75,14 @@ namespace Lingara.Embed.Events
             {
                 Dialogue = new DialogueId(v.Long("dialogue")),
                 Error = TypeDecoders.Error(v.Obj("error")),
+            },
+            ["dialogue_knowledge"] = v => new EmbedEvent.DialogueKnowledge
+            {
+                Dialogue = new DialogueId(v.Long("dialogue")),
+                Database = v.Str("database"),
+                Outcome = GraphWords.KnowledgeOutcomes.Parse(v.Str("outcome")),
+                Skipped = (uint)v.Long("skipped"),
+                Detail = v.OptStr("detail"),
             },
             ["error"] = v => new EmbedEvent.Failed { Error = TypeDecoders.Error(v.Obj("error")) },
             ["log"] = v => new EmbedEvent.Log

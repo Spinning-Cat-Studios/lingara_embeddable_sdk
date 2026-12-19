@@ -106,6 +106,52 @@ with the handoff's `update_available`; a polling game calls
 `EmbedEvent.UpdateAvailable(latest, deprecated, message)`, beside a `Log` at
 `WARN`.
 
+## Knowledge
+
+A `dialogue.v3` document can name a `knowledge` database: a SQLite file of
+what each NPC knows, which fills the `may_disclose` keys the game did not set
+(ADR 18.12.26h). The library reads it; nothing in it is ever written, and it
+is read once per load. Point the kit at the directory that holds it:
+
+```kotlin
+val lingara = LingaraEmbed.start(EmbedConfig(knowledgeDir = File("assets/lingara").absolutePath))
+```
+
+`knowledgeDir` must be an absolute path to a directory the process can read;
+a relative or empty one is refused as `Config`. Once per load of a dialogue
+that has `knowledge`, the drain yields
+`EmbedEvent.DialogueKnowledge(dialogue, database, outcome, skipped, detail)`,
+after `DialogueLoaded` on a stored load and before the first
+`CheckpointReached`. `outcome` is a `KnowledgeOutcome`:
+
+| `outcome` | Meaning |
+|---|---|
+| `LOADED` | the file was read; `skipped` counts the rows it had to skip (each logged at `WARN`) |
+| `NO_DIRECTORY` | no `knowledgeDir` was set |
+| `MISSING` | no file of that name in the directory |
+| `INVALID` | the file could not be opened or is not the expected shape; `detail` says why |
+| `UNSUPPORTED` | a directory is set, but the library was built without the reader |
+
+Every outcome but `LOADED` runs the dialogue exactly as one with no
+`knowledge`: the player is never stopped for the file's sake.
+
+On **Android** the file is inside the APK, where SQLite cannot open it. Ship
+it under `assets/lingara/knowledge/` and let `lingara-embed-natives-android`
+copy it out before you start:
+
+```kotlin
+val dir = LingaraKnowledge.install(context, "lingara/knowledge")
+val lingara = LingaraEmbed.start(EmbedConfig(knowledgeDir = dir))
+```
+
+### What knowledge adds
+
+Not measured yet: `tools/knowledge-size/measure.sh jvm <rid>` prints what the
+reader adds to the natives library per rid (ADR 18.12.26h §9). The figures, each
+with its rid, version and date, land here once it has run; see
+[natives-desktop](../natives-desktop/README.md) and
+[natives-android](../natives-android/README.md).
+
 ## Android
 
 - **Lifecycle.** Call `streamPause()` in libGDX's `pause()` and

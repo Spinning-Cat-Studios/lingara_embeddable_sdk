@@ -4,6 +4,8 @@
 use crate::limits::ABANDONED;
 use crate::procedural::{StallRule, SuccessRule, Termination as SpecTermination};
 
+use super::Procedural;
+
 /// When a run stops: the two limits, the success goal, the stall rule and
 /// what a limit ends on.
 pub struct Termination(SpecTermination);
@@ -33,5 +35,14 @@ impl Termination {
 
     pub(super) fn into_spec(self) -> SpecTermination {
         self.0
+    }
+}
+
+// The setter lives beside its type, which keeps `procedural.rs` inside the
+// function budget once it gained `finish` (ADR 18.12.26e).
+impl Procedural {
+    pub fn termination(mut self, termination: Termination) -> Self {
+        self.doc.procedural.termination = termination.into_spec();
+        self
     }
 }

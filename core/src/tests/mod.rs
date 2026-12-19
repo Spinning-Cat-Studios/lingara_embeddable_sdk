@@ -3,15 +3,19 @@
 //! timeouts; the ones about long timers (a 60 s restart, a 120 s wait, an
 //! 840 s stale point) run under paused time against `fake_api`.
 
+mod adaptive_fixture;
 mod fake_api;
+mod fake_knowledge;
 mod fake_lingara;
 
+mod adaptive_run_tests;
 mod dialogue_tests;
 mod error_tests;
 mod events_tests;
 mod frontier_tests;
 mod grading_tests;
 mod graph_dialogue_tests;
+mod knowledge_tests;
 mod lifecycle_tests;
 mod machine_tests;
 mod package_shape_tests;
@@ -20,6 +24,8 @@ mod procedural_dialogue_tests;
 mod procedural_fixture;
 mod queue_tests;
 mod runner_tests;
+#[cfg(feature = "knowledge")]
+mod sqlite_knowledge_tests;
 mod stored_dialogue_tests;
 mod token_tests;
 mod window_tests;
@@ -32,6 +38,7 @@ use serde_json::{Value, json};
 
 use crate::embed::Embed;
 use crate::tests::fake_api::{FakeApi, Handle};
+use crate::tests::fake_knowledge::FakeKnowledge;
 use crate::types::{EmbedConfig, EmbedEvent, TokenReason, WorldContext};
 
 /// An embed token of the right shape: `lgr_et_` and 43 characters.
@@ -51,17 +58,27 @@ pub fn started(config: EmbedConfig) -> Embed {
     embed
 }
 
-/// Started over a fake `Api` with tokio's clock paused on the I/O thread.
+/// Started over a fake `Api` with tokio's clock paused on the I/O thread,
+/// and an empty fake knowledge source (ADR 18.12.26h §1).
 pub fn paused(config: EmbedConfig, api: &Arc<FakeApi>) -> Embed {
-    let api = Arc::clone(api);
-    Embed::launch(config, None, Box::new(move |_, _| Ok(Arc::new(Handle(api)) as Arc<dyn crate::api::Api>)), true).expect("start")
+    paused_knowing(config, api, &FakeKnowledge::new())
+}
+
+/// [`paused`], reading knowledge files from `knowledge`.
+pub fn paused_knowing(config: EmbedConfig, api: &Arc<FakeApi>, knowledge: &Arc<FakeKnowledge>) -> Embed {
+    launch_over(config, api, knowledge, true)
 }
 
 /// Started over a fake `Api` in real time: for a test that holds a turn
 /// open, which paused time would skip straight past (ADR 3.11.26j AC8).
 pub fn unpaused(config: EmbedConfig, api: &Arc<FakeApi>) -> Embed {
+    launch_over(config, api, &FakeKnowledge::new(), false)
+}
+
+pub fn launch_over(config: EmbedConfig, api: &Arc<FakeApi>, knowledge: &Arc<FakeKnowledge>, paused: bool) -> Embed {
     let api = Arc::clone(api);
-    Embed::launch(config, None, Box::new(move |_, _| Ok(Arc::new(Handle(api)) as Arc<dyn crate::api::Api>)), false).expect("start")
+    let knowledge = Arc::clone(knowledge) as Arc<dyn crate::knowledge::KnowledgeSource>;
+    Embed::launch(config, None, Box::new(move |_, _| Ok(Arc::new(Handle(api)) as Arc<dyn crate::api::Api>)), paused, Some(knowledge)).expect("start")
 }
 
 /// Polls until an event matches, returning it and everything polled before

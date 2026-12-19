@@ -211,6 +211,50 @@ fn procedural_variants_match_the_shape_vector() {
     }
 }
 
+// 18.12.26d AC16
+#[test]
+fn dialogue_shifted_round_trips() {
+    let v = vector();
+    let example = v["tagged"]["EmbedEvent"].as_array().unwrap().iter().find(|e| e["type"] == "dialogue_shifted").cloned().unwrap();
+    let asked: EmbedEvent = round_trip(&example);
+    assert!(matches!(&asked, EmbedEvent::DialogueShifted { plan: ShiftPlan::Asked, agenda, .. } if agenda.len() == 3), "{asked:?}");
+    let carried: EmbedEvent = round_trip(&v["structs"]["DialogueShifted"][0]);
+    assert!(matches!(&carried, EmbedEvent::DialogueShifted { plan: ShiftPlan::Carried, agenda, .. } if agenda.is_empty()), "an empty agenda is written");
+    words::<ShiftPlan>("ShiftPlan", &v);
+
+    // The progress member: opaque text, round-tripped as written, omitted when absent.
+    let session: GraphSession = round_trip(&v["structs"]["GraphSession"][0]);
+    let text = session.progress.and_then(|p| p.adaptive).expect("`progress.adaptive`");
+    assert!(serde_json::from_str::<serde_json::Value>(&text).is_ok_and(|t| t["shifts"] == 0));
+    let snapshot: DialogueSnapshot = round_trip(&v["structs"]["DialogueSnapshot"][1]);
+    assert_eq!(snapshot.procedural.map(|p| p.progress.adaptive), Some(None), "a procedural run's progress has none");
+
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../ffi/schema/messages.schema.json");
+    let committed = std::fs::read_to_string(path).expect("messages.schema.json");
+    for name in ["\"dialogue_shifted\"", "\"ShiftPlan\"", "\"adaptive\""] {
+        assert!(committed.contains(name), "messages.schema.json lacks {name}: run make ffi-schema");
+    }
+}
+
+// 18.12.26h AC27
+#[test]
+fn dialogue_knowledge_round_trips() {
+    let v = vector();
+    let example = v["tagged"]["EmbedEvent"].as_array().unwrap().iter().find(|e| e["type"] == "dialogue_knowledge").cloned().unwrap();
+    let event: EmbedEvent = round_trip(&example);
+    let invalid = matches!(&event, EmbedEvent::DialogueKnowledge { outcome: KnowledgeOutcome::Invalid, skipped: 0, detail: Some(d), .. } if d.contains("npc"));
+    assert!(invalid, "{event:?}");
+    let loaded = serde_json::json!({ "type": "dialogue_knowledge", "dialogue": 4, "database": "village.sqlite", "outcome": "loaded", "skipped": 3, "detail": null });
+    assert!(matches!(round_trip::<EmbedEvent>(&loaded), EmbedEvent::DialogueKnowledge { outcome: KnowledgeOutcome::Loaded, skipped: 3, detail: None, .. }));
+    words::<KnowledgeOutcome>("KnowledgeOutcome", &v);
+
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../ffi/schema/messages.schema.json");
+    let committed = std::fs::read_to_string(path).expect("messages.schema.json");
+    for name in ["\"dialogue_knowledge\"", "\"KnowledgeOutcome\"", "\"knowledge_dir\""] {
+        assert!(committed.contains(name), "messages.schema.json lacks {name}: run make ffi-schema");
+    }
+}
+
 /// What a call answered: the outcome's tag, or the error's kind.
 fn shape(result: Result<CommandOutcome, EmbedError>) -> String {
     match result {

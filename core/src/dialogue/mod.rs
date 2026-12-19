@@ -23,6 +23,7 @@ use tokio::task::AbortHandle;
 use crate::commands::Dispatch;
 use serde_json::Value;
 
+use crate::dialogue::graph::procedural::Finished;
 use crate::dialogue::graph::{GraphState, Pending, ProceduralRun, Step};
 // `check` is also `graph::session`'s: a loaded run's config is held to it.
 use crate::dialogue::request::{body, check, check_line};
@@ -41,6 +42,9 @@ struct Turn {
     abort: Option<AbortHandle>,
     /// The edge ids this turn offered the judge: the only ones it may cross.
     sent: Vec<String>,
+    /// The topic ids it sent an adaptive run's judge: the only ones it may
+    /// name (ADR 18.12.26d D3).
+    topics: Vec<String>,
 }
 
 struct Dialogue {
@@ -76,12 +80,13 @@ impl Dialogue {
     /// At rest, with no turn in flight: after `crossing` (a judged edge, or
     /// none), crosses whatever edges with no `when` the facts now open, and
     /// ends the dialogue if its story did. A procedural run then runs the rest
-    /// of ADR 3.11.26j D3's settle point; `finished` says a turn ended. Answers
-    /// the steps, and the plan body to send, if any.
-    fn settle(&mut self, before: &str, mut steps: Vec<Step>, finished: bool) -> (Vec<Step>, Option<Value>) {
+    /// of ADR 3.11.26j D3's settle point; `turn` is the turn that finished,
+    /// with the topic it holds (ADR 18.12.26d D3). Answers the steps, and the
+    /// plan body to send, if any.
+    fn settle(&mut self, before: &str, mut steps: Vec<Step>, turn: Option<Finished<'_>>) -> (Vec<Step>, Option<Value>) {
         let Some(graph) = self.graph.as_mut() else { return (steps, None) };
         steps.extend(graph.auto_run());
-        let plan = self.procedural.as_mut().and_then(|run| run.settle(graph, before, &mut steps, finished, &self.window));
+        let plan = self.procedural.as_mut().and_then(|run| run.settle(graph, before, &mut steps, turn, &self.window));
         if graph.ended() {
             self.phase = DialoguePhase::Ended;
         }
@@ -140,9 +145,9 @@ impl Embed {
             if d.phase != DialoguePhase::Idle {
                 return Err(EmbedError::new(ErrorKind::Busy, "a turn is already in flight for this dialogue"));
             }
-            let (body, sent) = body(d, &line);
+            let (body, sent, topics) = body(d, &line);
             d.phase = DialoguePhase::Sending;
-            d.turn = Some(Turn { request, line: line.clone(), abort: None, sent });
+            d.turn = Some(Turn { request, line: line.clone(), abort: None, sent, topics });
             Ok(body)
         })?;
         let abort = runtime::spawn(&self.shared, turn::turn(Arc::clone(&self.shared), dialogue, request, body));
@@ -184,7 +189,7 @@ impl Embed {
             let Some(turn) = d.turn.take() else { return Ok((None, (Vec::new(), None))) };
             d.phase = DialoguePhase::Idle;
             let here = d.here();
-            Ok((Some(turn), d.settle(&here, Vec::new(), false)))
+            Ok((Some(turn), d.settle(&here, Vec::new(), None)))
         })?;
         if let Some(turn) = cancelled {
             turn.abort.iter().for_each(AbortHandle::abort);

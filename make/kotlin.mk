@@ -95,8 +95,7 @@ check-codegen-kotlin: kotlin-natives-host
 
 ## clippy and the wrapper's tests, then ktlint and the JUnit suite against
 ## the host library; the harness and the snippets compile and pass the same lint.
-test-kotlin: kotlin-natives-host
-	$(CARGO) clippy -p $(UNIFFI_PKG) -p lingara-embed-uniffi-bindgen --all-targets -- -D warnings
+test-kotlin: kotlin-natives-host clippy-kotlin
 	$(CARGO) test -p $(UNIFFI_PKG)
 	$(GRADLE) $(GRADLE_FLAGS) :kotlin:check :kotlin:conformance:check :snippets:player:kotlin:check
 
@@ -121,6 +120,7 @@ help-kotlin:
 	@echo ""
 	@echo "kotlin (com.getlingara:lingara-embed-kotlin and both natives):"
 	@echo "  make test-kotlin                 - clippy, the wrapper's tests, ktlint and JUnit on the host library"
+	@echo "  make clippy-kotlin               - The wrapper's clippy alone, no Gradle"
 	@echo "  make codegen-kotlin              - Rewrite the committed UniFFI bindings"
 	@echo "  make check-codegen-kotlin        - The committed bindings equal a fresh regen"
 	@echo "  make natives-desktop RID=<rid>   - One desktop platform into $(JVM_DIST)/<rid>/: win-x64 osx linux-x64"
@@ -130,3 +130,9 @@ help-kotlin:
 	@echo "  make conformance-ek-kotlin       - Every EK case through the Kotlin kit"
 
 HELP_SECTIONS += kotlin
+
+## The wrapper's clippy alone, with no Gradle and no natives: test-kotlin's
+## first step, and release-precheck's (ADR 18.12.26m).
+.PHONY: clippy-kotlin
+clippy-kotlin:
+	$(CARGO) clippy -p $(UNIFFI_PKG) -p lingara-embed-uniffi-bindgen --all-targets -- -D warnings

@@ -26,6 +26,30 @@ namespace Lingara.Embed
     }
 
     /// <summary>
+    /// What became of a dialogue's <c>knowledge</c> file at load (ADR 18.12.26h §6). Every outcome
+    /// but <see cref="Loaded"/> runs the dialogue as if it had no <c>knowledge</c> member.
+    /// </summary>
+    public enum KnowledgeOutcome
+    {
+        Unknown = -1,
+
+        /// <summary>The file was read; <c>Skipped</c> counts the rows the core skipped.</summary>
+        Loaded,
+
+        /// <summary>The kit set no <c>KnowledgeDirectory</c>.</summary>
+        NoDirectory,
+
+        /// <summary>No file of that name in the directory.</summary>
+        Missing,
+
+        /// <summary>The file could not be opened or read as a knowledge database; <c>Detail</c> says why.</summary>
+        Invalid,
+
+        /// <summary>A directory is set, but this build of the core has no knowledge reader.</summary>
+        Unsupported,
+    }
+
+    /// <summary>
     /// A story's outcome is the id of the ending it reached, a string (ADR 3.11.26g §11.3).
     /// The one ending no dialogue declares is <see cref="Abandoned"/>: the game closed the story unfinished.
     /// </summary>
@@ -169,6 +193,14 @@ namespace Lingara.Embed
         public static readonly WordTable<PlanKeptReason> PlanKeptReasons = new WordTable<PlanKeptReason>(
             PlanKeptReason.Unknown, W("stale", PlanKeptReason.Stale), W("rejected", PlanKeptReason.Rejected),
             W("unavailable", PlanKeptReason.Unavailable), W("timeout", PlanKeptReason.Timeout), W("unparseable", PlanKeptReason.Unparseable));
+
+        public static readonly WordTable<ShiftPlan> ShiftPlans = new WordTable<ShiftPlan>(
+            ShiftPlan.Unknown, W("off", ShiftPlan.Off), W("in_flight", ShiftPlan.InFlight), W("carried", ShiftPlan.Carried),
+            W("spent", ShiftPlan.Spent), W("asked", ShiftPlan.Asked));
+
+        public static readonly WordTable<KnowledgeOutcome> KnowledgeOutcomes = new WordTable<KnowledgeOutcome>(
+            KnowledgeOutcome.Unknown, W("loaded", KnowledgeOutcome.Loaded), W("no_directory", KnowledgeOutcome.NoDirectory),
+            W("missing", KnowledgeOutcome.Missing), W("invalid", KnowledgeOutcome.Invalid), W("unsupported", KnowledgeOutcome.Unsupported));
 
         public static readonly WordTable<AtomKind> AtomKinds = new WordTable<AtomKind>(
             AtomKind.Unknown, W("open", AtomKind.Open), W("elicit", AtomKind.Elicit), W("reveal", AtomKind.Reveal),

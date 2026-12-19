@@ -9,7 +9,8 @@ fn manifest() -> Value {
 }
 
 /// 1.10.26z AC12: `[dependencies]` is exactly `lingara-embed` and `bevy`,
-/// with `bevy`'s default features off and none enabled.
+/// with `bevy`'s default features off and none enabled; the plugin's only
+/// feature is `knowledge`, never a default (ADR 18.12.26h).
 #[test]
 fn only_the_core_and_bevy_without_defaults() {
     let manifest = manifest();
@@ -22,5 +23,10 @@ fn only_the_core_and_bevy_without_defaults() {
     assert!(bevy.get("features").and_then(Value::as_array).is_none_or(Vec::is_empty));
     let core = deps["lingara-embed"]["version"].as_str().expect("a version");
     assert!(core.starts_with('='), "the core is pinned exactly: {core}");
-    assert!(manifest.get("features").is_none(), "the plugin has no features of its own");
+    // ADR 18.12.26h §8: one feature, the core's knowledge reader, off by
+    // default, so a game gains SQLite only when it asks.
+    let features = manifest.get("features").and_then(Value::as_table).expect("[features]");
+    let names: Vec<&str> = features.keys().map(String::as_str).collect();
+    assert_eq!(names, ["knowledge"], "the plugin's one feature, and no default");
+    assert_eq!(features["knowledge"].as_array().expect("a list"), &[Value::from("lingara-embed/knowledge")]);
 }

@@ -60,6 +60,9 @@ pub(crate) enum TurnFrame {
     Notice { code: String, message: String },
     /// N2's judged crossing, before `done`: held, and applied only after it.
     Transition { edge: String, to: String },
+    /// A1's judged topic, the declared topic the line bore on (ADR 18.12.26d
+    /// D3): held, like a `transition`, until `done`.
+    Topic { id: String },
     Other,
 }
 

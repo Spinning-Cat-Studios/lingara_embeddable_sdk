@@ -1,0 +1,27 @@
+id: ek16.no-directory-runs-as-today
+behaviours: [EK16]
+tier: ek
+# A static `dialogue.v3` document naming a knowledge file, loaded by a host
+# that set no `knowledge_dir` (ADR 18.12.26h §6): one `dialogue_knowledge`
+# with `outcome: no_directory` before the first `checkpoint_reached`, and a
+# turn that sends `password`'s `default`, exactly as without the member.
+serve:
+  - route: { operation: sendDialogueTurn }
+    expect_request:
+      body: { checkpoint: { id: greet, may_disclose: [password] }, facts: { password: swordfish } }
+    respond: { sse: [{ event: delta, data: { text: Halt } }, { event: done, data: {} }] }
+host:
+  - start: { initial_token: lgr_et_conformance0001, config: { stream_on_start: false } }
+  - command:
+      type: dialogue_load
+      source:
+        type: ir
+        ir_json: '{"schema":"dialogue.v3","kind":"static","id":"ek16_gate","pedagogy":"subtle","endings":[{"id":"success"},{"id":"failure"}],"npcs":[{"id":"guard","name":"Guard"}],"facts":[{"key":"password","type":"string","default":"swordfish"}],"knowledge":{"database":"gate.knowledge.sqlite","max_entries":2,"order":"rank"},"start":"greet","checkpoints":[{"id":"greet","goal":"Ask the player their business at the gate","may_disclose":["password"],"edges":[{"id":"pass","to":"success","when":"the player gives a good reason"},{"id":"refuse","to":"failure","when":"the player is rude to the guard"}]}]}'
+      session: { npc: guard, source_lang: en, target_lang: es, level: 2 }
+  - poll_until: { event: dialogue_knowledge, match: { database: gate.knowledge.sqlite, outcome: no_directory, skipped: 0 }, within_ms: 2000 }
+  - poll_until: { event: checkpoint_reached, match: { checkpoint: greet, via: start }, within_ms: 2000 }
+  - command: { type: dialogue_say, dialogue: $last, line: hola }
+  - poll_until: { event: npc_turn, match: { update: { type: finished } }, within_ms: 2000 }
+  - close: {}
+expect:
+  requests: { count: 1 }

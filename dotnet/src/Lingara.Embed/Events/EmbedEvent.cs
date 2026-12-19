@@ -128,6 +128,22 @@ namespace Lingara.Embed.Events
             public PlanKeptReason? Reason { get; init; }
         }
 
+        /// <summary>
+        /// An adaptive run's agenda moved (ADR 18.12.26d D7): its drive ids in order, and what the planner
+        /// was doing. It follows any <see cref="DialoguePlanned"/> of the same turn; the run never depends on it.
+        /// </summary>
+        public sealed class DialogueShifted : EmbedEvent
+        {
+            public DialogueShifted() : base("dialogue_shifted") { }
+
+            public DialogueId Dialogue { get; init; }
+
+            /// <summary>The drive ids the NPC now pursues, most pressing first; empty when every drive is settled.</summary>
+            public IReadOnlyList<string> Agenda { get; init; } = Array.Empty<string>();
+
+            public ShiftPlan Plan { get; init; }
+        }
+
         /// <summary>A stored dialogue's revision is loaded (ADR 28.10.26i); <c>CheckpointReached</c> follows.</summary>
         public sealed class DialogueLoaded : EmbedEvent
         {
@@ -140,6 +156,29 @@ namespace Lingara.Embed.Events
 
             /// <summary>The revision the dialogue runs.</summary>
             public long Rev { get; init; }
+        }
+
+        /// <summary>
+        /// Once per load of a dialogue that names a <c>knowledge</c> file (ADR 18.12.26h §6): whether the core
+        /// could read it. It precedes the first <c>CheckpointReached</c>; any outcome but
+        /// <see cref="KnowledgeOutcome.Loaded"/> runs the dialogue as if it had no file.
+        /// </summary>
+        public sealed class DialogueKnowledge : EmbedEvent
+        {
+            public DialogueKnowledge() : base("dialogue_knowledge") { }
+
+            public DialogueId Dialogue { get; init; }
+
+            /// <summary>The file name the dialogue declares.</summary>
+            public string Database { get; init; } = string.Empty;
+
+            public KnowledgeOutcome Outcome { get; init; }
+
+            /// <summary>Rows the core skipped as malformed; non-zero only with <see cref="KnowledgeOutcome.Loaded"/>.</summary>
+            public uint Skipped { get; init; }
+
+            /// <summary>What was wrong, for <see cref="KnowledgeOutcome.Invalid"/>; for the developer's log.</summary>
+            public string? Detail { get; init; }
         }
 
         /// <summary>A stored dialogue could not load; its id is gone.</summary>

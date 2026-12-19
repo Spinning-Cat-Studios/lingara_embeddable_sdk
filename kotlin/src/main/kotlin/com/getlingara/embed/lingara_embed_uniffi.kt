@@ -2439,6 +2439,12 @@ data class EmbedConfig (
      * to the token endpoint as `Lingara-Embed-Version` (ADR 30.10.26p).
      */
     var `embedVersion`: kotlin.String? = null 
+    , 
+    /**
+     * Where a dialogue's `knowledge` file is read from (ADR 18.12.26h §8):
+     * an absolute path to a directory the process can read.
+     */
+    var `knowledgeDir`: kotlin.String? = null 
     
 ){
     
@@ -2467,6 +2473,7 @@ public object FfiConverterTypeEmbedConfig: FfiConverterRustBuffer<EmbedConfig> {
             FfiConverterOptionalTypeLogLevel.read(buf),
             FfiConverterOptionalString.read(buf),
             FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
         )
     }
 
@@ -2482,7 +2489,8 @@ public object FfiConverterTypeEmbedConfig: FfiConverterRustBuffer<EmbedConfig> {
             FfiConverterOptionalLong.allocationSize(value.`streamIdleTimeoutMs`) +
             FfiConverterOptionalTypeLogLevel.allocationSize(value.`logLevel`) +
             FfiConverterOptionalString.allocationSize(value.`userAgentSuffix`) +
-            FfiConverterOptionalString.allocationSize(value.`embedVersion`)
+            FfiConverterOptionalString.allocationSize(value.`embedVersion`) +
+            FfiConverterOptionalString.allocationSize(value.`knowledgeDir`)
     )
 
     override fun write(value: EmbedConfig, buf: ByteBuffer) {
@@ -2498,6 +2506,7 @@ public object FfiConverterTypeEmbedConfig: FfiConverterRustBuffer<EmbedConfig> {
             FfiConverterOptionalTypeLogLevel.write(value.`logLevel`, buf)
             FfiConverterOptionalString.write(value.`userAgentSuffix`, buf)
             FfiConverterOptionalString.write(value.`embedVersion`, buf)
+            FfiConverterOptionalString.write(value.`knowledgeDir`, buf)
     }
 }
 
@@ -3202,6 +3211,12 @@ data class ProceduralProgress (
     var `turns`: kotlin.Int
     , 
     var `sinceCrossing`: kotlin.Int
+    , 
+    /**
+     * An adaptive run's model, shifts and met topics (ADR 18.12.26d D9):
+     * opaque text, restored as written.
+     */
+    var `adaptive`: kotlin.String? = null 
     
 ){
     
@@ -3226,6 +3241,7 @@ public object FfiConverterTypeProceduralProgress: FfiConverterRustBuffer<Procedu
             FfiConverterInt.read(buf),
             FfiConverterInt.read(buf),
             FfiConverterInt.read(buf),
+            FfiConverterOptionalString.read(buf),
         )
     }
 
@@ -3237,7 +3253,8 @@ public object FfiConverterTypeProceduralProgress: FfiConverterRustBuffer<Procedu
             FfiConverterInt.allocationSize(value.`frontierSeq`) +
             FfiConverterInt.allocationSize(value.`beats`) +
             FfiConverterInt.allocationSize(value.`turns`) +
-            FfiConverterInt.allocationSize(value.`sinceCrossing`)
+            FfiConverterInt.allocationSize(value.`sinceCrossing`) +
+            FfiConverterOptionalString.allocationSize(value.`adaptive`)
     )
 
     override fun write(value: ProceduralProgress, buf: ByteBuffer) {
@@ -3249,6 +3266,7 @@ public object FfiConverterTypeProceduralProgress: FfiConverterRustBuffer<Procedu
             FfiConverterInt.write(value.`beats`, buf)
             FfiConverterInt.write(value.`turns`, buf)
             FfiConverterInt.write(value.`sinceCrossing`, buf)
+            FfiConverterOptionalString.write(value.`adaptive`, buf)
     }
 }
 
@@ -4796,6 +4814,38 @@ sealed class EmbedEvent {
         companion object
     }
     
+    /**
+     * Once per load of a dialogue with `knowledge` (ADR 18.12.26h §6): what its file held.
+     * `skipped` counts the rows a `loaded` file skipped; `detail` says why a file is `invalid`.
+     */
+    data class DialogueKnowledge(
+        val `dialogue`: kotlin.Long, 
+        val `database`: kotlin.String, 
+        val `outcome`: com.getlingara.embed.KnowledgeOutcome, 
+        val `skipped`: kotlin.Long, 
+        val `detail`: kotlin.String?) : EmbedEvent()
+        
+    {
+        
+
+        companion object
+    }
+    
+    /**
+     * An adaptive run's agenda moved (ADR 18.12.26d D7); `plan` says what
+     * the planner was doing.
+     */
+    data class DialogueShifted(
+        val `dialogue`: kotlin.Long, 
+        val `agenda`: List<kotlin.String>, 
+        val `plan`: com.getlingara.embed.ShiftPlan) : EmbedEvent()
+        
+    {
+        
+
+        companion object
+    }
+    
     data class Error(
         val `error`: com.getlingara.embed.EmbedError) : EmbedEvent()
         
@@ -4918,23 +4968,35 @@ public object FfiConverterTypeEmbedEvent : FfiConverterRustBuffer<EmbedEvent>{
                 FfiConverterLong.read(buf),
                 FfiConverterTypeEmbedError.read(buf),
                 )
-            12 -> EmbedEvent.Error(
+            12 -> EmbedEvent.DialogueKnowledge(
+                FfiConverterLong.read(buf),
+                FfiConverterString.read(buf),
+                FfiConverterTypeKnowledgeOutcome.read(buf),
+                FfiConverterLong.read(buf),
+                FfiConverterOptionalString.read(buf),
+                )
+            13 -> EmbedEvent.DialogueShifted(
+                FfiConverterLong.read(buf),
+                FfiConverterSequenceString.read(buf),
+                FfiConverterTypeShiftPlan.read(buf),
+                )
+            14 -> EmbedEvent.Error(
                 FfiConverterTypeEmbedError.read(buf),
                 )
-            13 -> EmbedEvent.Log(
+            15 -> EmbedEvent.Log(
                 FfiConverterTypeLogLevel.read(buf),
                 FfiConverterString.read(buf),
                 FfiConverterString.read(buf),
                 )
-            14 -> EmbedEvent.UpdateAvailable(
+            16 -> EmbedEvent.UpdateAvailable(
                 FfiConverterOptionalString.read(buf),
                 FfiConverterBoolean.read(buf),
                 FfiConverterOptionalString.read(buf),
                 )
-            15 -> EmbedEvent.Closed(
+            17 -> EmbedEvent.Closed(
                 FfiConverterTypeCloseReason.read(buf),
                 )
-            16 -> EmbedEvent.Unknown(
+            18 -> EmbedEvent.Unknown(
                 FfiConverterString.read(buf),
                 FfiConverterString.read(buf),
                 )
@@ -5038,6 +5100,26 @@ public object FfiConverterTypeEmbedEvent : FfiConverterRustBuffer<EmbedEvent>{
                 4UL
                 + FfiConverterLong.allocationSize(value.`dialogue`)
                 + FfiConverterTypeEmbedError.allocationSize(value.`error`)
+            )
+        }
+        is EmbedEvent.DialogueKnowledge -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterLong.allocationSize(value.`dialogue`)
+                + FfiConverterString.allocationSize(value.`database`)
+                + FfiConverterTypeKnowledgeOutcome.allocationSize(value.`outcome`)
+                + FfiConverterLong.allocationSize(value.`skipped`)
+                + FfiConverterOptionalString.allocationSize(value.`detail`)
+            )
+        }
+        is EmbedEvent.DialogueShifted -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterLong.allocationSize(value.`dialogue`)
+                + FfiConverterSequenceString.allocationSize(value.`agenda`)
+                + FfiConverterTypeShiftPlan.allocationSize(value.`plan`)
             )
         }
         is EmbedEvent.Error -> {
@@ -5159,32 +5241,48 @@ public object FfiConverterTypeEmbedEvent : FfiConverterRustBuffer<EmbedEvent>{
                 FfiConverterTypeEmbedError.write(value.`error`, buf)
                 Unit
             }
-            is EmbedEvent.Error -> {
+            is EmbedEvent.DialogueKnowledge -> {
                 buf.putInt(12)
+                FfiConverterLong.write(value.`dialogue`, buf)
+                FfiConverterString.write(value.`database`, buf)
+                FfiConverterTypeKnowledgeOutcome.write(value.`outcome`, buf)
+                FfiConverterLong.write(value.`skipped`, buf)
+                FfiConverterOptionalString.write(value.`detail`, buf)
+                Unit
+            }
+            is EmbedEvent.DialogueShifted -> {
+                buf.putInt(13)
+                FfiConverterLong.write(value.`dialogue`, buf)
+                FfiConverterSequenceString.write(value.`agenda`, buf)
+                FfiConverterTypeShiftPlan.write(value.`plan`, buf)
+                Unit
+            }
+            is EmbedEvent.Error -> {
+                buf.putInt(14)
                 FfiConverterTypeEmbedError.write(value.`error`, buf)
                 Unit
             }
             is EmbedEvent.Log -> {
-                buf.putInt(13)
+                buf.putInt(15)
                 FfiConverterTypeLogLevel.write(value.`level`, buf)
                 FfiConverterString.write(value.`target`, buf)
                 FfiConverterString.write(value.`message`, buf)
                 Unit
             }
             is EmbedEvent.UpdateAvailable -> {
-                buf.putInt(14)
+                buf.putInt(16)
                 FfiConverterOptionalString.write(value.`latest`, buf)
                 FfiConverterBoolean.write(value.`deprecated`, buf)
                 FfiConverterOptionalString.write(value.`message`, buf)
                 Unit
             }
             is EmbedEvent.Closed -> {
-                buf.putInt(15)
+                buf.putInt(17)
                 FfiConverterTypeCloseReason.write(value.`reason`, buf)
                 Unit
             }
             is EmbedEvent.Unknown -> {
-                buf.putInt(16)
+                buf.putInt(18)
                 FfiConverterString.write(value.`typeTag`, buf)
                 FfiConverterString.write(value.`json`, buf)
                 Unit
@@ -5415,6 +5513,47 @@ public object FfiConverterTypeFactValue : FfiConverterRustBuffer<FactValue>{
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
+/**
+ * What a load found of its dialogue's `knowledge` file (ADR 18.12.26h §6):
+ * read and checked, or why the run goes on without it.
+ */
+
+enum class KnowledgeOutcome {
+    
+    LOADED,
+    NO_DIRECTORY,
+    MISSING,
+    INVALID,
+    UNSUPPORTED;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeKnowledgeOutcome: FfiConverterRustBuffer<KnowledgeOutcome> {
+    override fun read(buf: ByteBuffer) = try {
+        KnowledgeOutcome.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: KnowledgeOutcome) = 4UL
+
+    override fun write(value: KnowledgeOutcome, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
     }
 }
 
@@ -6060,6 +6199,47 @@ public object FfiConverterTypePracticeSource : FfiConverterRustBuffer<PracticeSo
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
+/**
+ * What an adaptive run's planner was doing when its agenda moved
+ * (ADR 18.12.26d D7): the first that holds.
+ */
+
+enum class ShiftPlan {
+    
+    OFF,
+    IN_FLIGHT,
+    CARRIED,
+    SPENT,
+    ASKED;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeShiftPlan: FfiConverterRustBuffer<ShiftPlan> {
+    override fun read(buf: ByteBuffer) = try {
+        ShiftPlan.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: ShiftPlan) = 4UL
+
+    override fun write(value: ShiftPlan, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
     }
 }
 

@@ -75,6 +75,27 @@ namespace Lingara.Embed.Tests
             Assert.Equal(("1.2.0", true, (string?)null), (told.Latest, told.Deprecated, told.Message));
         }
 
+        // 18.12.26h AC14
+        [Fact]
+        public void TheKnowledgeDirectoryReachesTheConfigJson()
+        {
+            var options = Support.Offline();
+            var unset = Lingara.Embed.Json.JsonReader.Parse(options.ToConfigJson("unity"));
+            Assert.True(unset["knowledge_dir"].IsNull, "an unset directory is omitted");
+
+            var dir = System.IO.Path.GetTempPath();
+            options.KnowledgeDirectory = dir;
+            Assert.Equal(dir, Lingara.Embed.Json.JsonReader.Parse(options.ToConfigJson("unity")).Str("knowledge_dir"));
+            using (LingaraEmbedClient.Create(options))
+            {
+            }
+
+            // The core reads it: a relative directory is its Config refusal.
+            options.KnowledgeDirectory = "Lingara";
+            var refused = Assert.Throws<EmbedException>(() => LingaraEmbedClient.Create(options));
+            Assert.Equal(ErrorKind.Config, refused.Kind);
+        }
+
         // 1.10.26aa AC19
         [Fact]
         public void DisposeFreesOnceAndLaterCallsThrow()
