@@ -90,6 +90,9 @@ namespace Lingara.Embed.Events
             public string? Edge { get; init; }
 
             public CrossedVia Via { get; init; }
+
+            /// <summary>The beat a procedural run is on (ADR 21.12.26k); null on a static graph.</summary>
+            public PlannedBeat? Beat { get; init; }
         }
 
         /// <summary>A graph dialogue's story ended: an edge to an ending, or a close (<see cref="DialogueOutcome.Abandoned"/>).</summary>
@@ -126,6 +129,9 @@ namespace Lingara.Embed.Events
             public IReadOnlyList<string> Checkpoints { get; init; } = Array.Empty<string>();
 
             public PlanKeptReason? Reason { get; init; }
+
+            /// <summary>An accepted plan's beats, in fragment order (ADR 21.12.26k); empty when kept.</summary>
+            public IReadOnlyList<PlannedBeat> Beats { get; init; } = Array.Empty<PlannedBeat>();
         }
 
         /// <summary>

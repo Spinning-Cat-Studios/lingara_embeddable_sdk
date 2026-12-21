@@ -151,13 +151,19 @@ Lingara's planner for the next few beats as the conversation moves:
 ```rust,ignore
 let gossip = market_gossip()?; // Procedural::new(…).topic(…).atoms([…]).termination(…).build()
 commands.spawn(NpcDialogue::procedural(&gossip, "mei", "zh", 2)?);
-// each plan: DialoguePlanned { entity, outcome, checkpoints, reason }
+// each plan: DialoguePlanned { entity, outcome, checkpoints, reason, beats }
 // the end: DialogueEnded { entity, outcome, trace: Some(path) }
 ```
 
 `CheckpointReached` and `NpcSay` work as for a graph NPC. Each plan is one
 metered unit, at most `1 + beats` a run; see the core's *Procedural dialogues*.
 `DialogueEnded::trace` is the path the player took, as beat ids, never text.
+
+While the run goes, an accepted `DialoguePlanned` carries `beats` (the plan's
+beats in order, each a `lingara_embed::dialogue_ir::procedural::Beat` with its
+atom, topic, angle and exits), and every `CheckpointReached` of a procedural
+or adaptive NPC carries `beat: Some(…)`, the beat it is on. A kept plan's
+`beats` is empty and a graph NPC's `beat` is `None`.
 
 ### An adaptive NPC
 

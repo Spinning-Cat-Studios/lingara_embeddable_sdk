@@ -183,15 +183,19 @@ impl ProceduralRun {
         graph.ended()
     }
 
-    /// Books every crossing in `steps` (D2, D13) and stamps each ending with
-    /// the trace.
+    /// Books every crossing in `steps` (D2, D13), stamps each reach with its
+    /// beat and each ending with the trace.
     fn observe(&mut self, before: &str, steps: &mut Vec<Step>) -> Moved {
         let mut moved = Moved::default();
         let mut here = before.to_owned();
         let mut refused = Vec::new();
         for step in steps.iter_mut() {
             match step {
-                Step::Reached { checkpoint, edge: Some(edge), via } => {
+                Step::Reached { checkpoint, edge, via, beat } => {
+                    // Every reach, the start's included, names its beat in the
+                    // frontier it belongs to (ADR 21.12.26j §2).
+                    *beat = self.frontier.beat(beat_of(checkpoint)).cloned();
+                    let Some(edge) = edge else { continue };
                     moved.crossed = true;
                     self.progress.since_crossing = 0;
                     if beat_of(checkpoint) != beat_of(&here) {

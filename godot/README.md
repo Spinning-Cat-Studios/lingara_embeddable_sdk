@@ -54,6 +54,7 @@ per session the node emits `update_available(latest, deprecated, message)`
 | `make godot-demo` | The demo in the editor |
 
 `GODOT` is the official Linux binary for `GODOT_VERSION` (4.5.2, the floor),
-fetched and SHA-256-checked from `ci/godot-versions.toml`, unless you pass
-your own: `make test-godot GODOT=/Applications/Godot.app/Contents/MacOS/Godot`.
+fetched and SHA-256-checked from `ci/godot-versions.toml`, unless you set
+your own in the environment:
+`GODOT=/Applications/Godot.app/Contents/MacOS/Godot make test-godot`.
 CI runs the three test lanes under 4.5.2 and 4.7.2.

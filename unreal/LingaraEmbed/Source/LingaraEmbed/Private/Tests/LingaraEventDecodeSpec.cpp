@@ -96,6 +96,45 @@ void FLingaraEventDecodeSpec::Define()
 		TestEqual(TEXT("edge"), Decoded.Graph.Edge, FString(TEXT("threat")));
 	});
 
+	// 21.12.26k AC8: an accepted plan's Beats and a procedural reach's Beat, as
+	// json-shape.json's structs.DialoguePlanned[1] and structs.CheckpointReached[0]
+	// write them; a static reach leaves bHasBeat false (not run in CI: no local
+	// Unreal Engine).
+	It("decodes a plan's beats and a reach's beat", [this]()
+	{
+		FLingaraDecodedEvent Planned;
+		const FString PlannedJson = TEXT("{\"type\":\"dialogue_planned\",\"dialogue\":4,\"outcome\":\"accepted\",\"checkpoints\":[\"p1_1\",\"p2_1\",\"p2_2\"],\"beats\":["
+			"{\"id\":\"p1_1\",\"atom\":\"elicit\",\"depth\":0,\"topic\":\"tea\",\"angle\":\"ask which tea they like\",\"exits\":[{\"to\":\"p2_1\"},{\"to\":\"p2_2\",\"detour\":\"river\"}]},"
+			"{\"id\":\"p2_1\",\"atom\":\"reveal\",\"depth\":1,\"topic\":\"river\",\"exits\":[{\"to\":\"p2_2\"}]},"
+			"{\"id\":\"p2_2\",\"atom\":\"close\",\"depth\":2,\"sketch\":true,\"ending\":\"sold\"}]}");
+		TestTrue(TEXT("plan decodes"), LingaraEventDecoder::DecodeEvent(PlannedJson, Planned) && Planned.Type == ELingaraDecodedType::DialoguePlanned);
+		TestEqual(TEXT("beats"), Planned.Graph.Beats.Num(), 3);
+		if (Planned.Graph.Beats.Num() == 3)
+		{
+			const FLingaraPlannedBeat& First = Planned.Graph.Beats[0];
+			TestEqual(TEXT("beats[0].atom"), First.Atom, FString(TEXT("elicit")));
+			TestEqual(TEXT("beats[0].angle"), First.Angle, FString(TEXT("ask which tea they like")));
+			TestEqual(TEXT("beats[0].exits"), First.Exits.Num(), 2);
+			TestEqual(TEXT("beats[0].exits[1].detour"), First.Exits.Num() == 2 ? First.Exits[1].Detour : FString(), FString(TEXT("river")));
+			TestEqual(TEXT("beats[1].depth"), Planned.Graph.Beats[1].Depth, 1);
+			TestFalse(TEXT("beats[1].sketch"), Planned.Graph.Beats[1].bSketch);
+			TestTrue(TEXT("beats[2].sketch"), Planned.Graph.Beats[2].bSketch);
+			TestEqual(TEXT("beats[2].ending"), Planned.Graph.Beats[2].Ending, FString(TEXT("sold")));
+		}
+
+		FLingaraDecodedEvent Reached;
+		const FString ReachedJson = TEXT("{\"type\":\"checkpoint_reached\",\"dialogue\":4,\"checkpoint\":\"p1_1\",\"edge\":\"p1_0_x0\",\"via\":\"judge\","
+			"\"beat\":{\"id\":\"p1_1\",\"atom\":\"elicit\",\"depth\":0,\"topic\":\"tea\",\"angle\":\"ask which tea they like\",\"exits\":[{\"to\":\"p2_1\"}]}}");
+		TestTrue(TEXT("reach decodes"), LingaraEventDecoder::DecodeEvent(ReachedJson, Reached) && Reached.Type == ELingaraDecodedType::CheckpointReached);
+		TestTrue(TEXT("bHasBeat"), Reached.Graph.bHasBeat);
+		TestEqual(TEXT("beat.topic"), Reached.Graph.Beat.Topic, FString(TEXT("tea")));
+
+		FLingaraDecodedEvent Plain;
+		const FString PlainJson = TEXT("{\"type\":\"checkpoint_reached\",\"dialogue\":4,\"checkpoint\":\"intro\",\"edge\":null,\"via\":\"start\"}");
+		TestTrue(TEXT("static reach decodes"), LingaraEventDecoder::DecodeEvent(PlainJson, Plain));
+		TestFalse(TEXT("a static reach has no beat"), Plain.Graph.bHasBeat);
+	});
+
 	It("decodes every stream state and npc turn update", [this]()
 	{
 		for (const TSharedPtr<FJsonObject>& State : LingaraSpec::Examples(Shape, TEXT("StreamState")))

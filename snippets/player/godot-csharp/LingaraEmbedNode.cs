@@ -66,6 +66,8 @@ public partial class LingaraEmbedNode : Node
                 case EmbedEvent.Log log: GD.Print($"[lingara] {log.Level} {log.Target}: {log.Message}"); break;
                 // Once per session, for you: log it, never draw it for the player.
                 case EmbedEvent.UpdateAvailable u: GD.PushWarning($"[lingara] update available: latest {u.Latest ?? "none"}, deprecated {u.Deprecated}"); break;
+                // A procedural run's reach names the beat it is on; a static graph's has none.
+                case EmbedEvent.CheckpointReached { Beat: { } beat }: GD.Print($"[lingara] beat {beat.Atom} {beat.Topic ?? "-"}"); break;
             }
         }
     }
@@ -161,7 +163,7 @@ public partial class LingaraEmbedNode : Node
         .Termination(30, 10, r => r.Success("tea_paid", "bought").Stall(6, "left").OnLimit("left"));
 
     // The core plans Mei's first beats before her first CheckpointReached; each plan arrives as
-    // DialoguePlanned, and DialogueEnded carries the path the player took, as beat ids.
+    // DialoguePlanned with its beats, and DialogueEnded carries the path the player took, as beat ids.
     public long LoadMei(string sourceLang) =>
         Client.DialogueLoad(MarketGossip().ToCanonicalJson(), new GraphSession { Npc = "mei", SourceLang = sourceLang, TargetLang = "zh", Level = 2 }).Value;
     // lingara:end

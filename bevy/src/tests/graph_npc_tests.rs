@@ -5,7 +5,7 @@ use bevy::ecs::entity::Entity;
 use lingara_embed::dialogue_ir::build::{
     Adaptive, AtomKind, Checkpoint, Dialogue, Drive, Edge, Fact, Npc, Outcome, Procedural, Termination, Topic,
 };
-use lingara_embed::dialogue_ir::procedural::ProceduralDialogue;
+use lingara_embed::dialogue_ir::procedural::{Beat, Exit, ProceduralDialogue};
 use lingara_embed::dialogue_ir::{DialogueIr, Document};
 use lingara_embed::{CloseReason, Command, CrossedVia, DialogueSource, EmbedEvent, ErrorKind, FactValue, PlanKeptReason, PlanOutcome, ShiftPlan, TracedBeat};
 
@@ -57,13 +57,13 @@ fn a_graph_npc_loads_sets_facts_and_hears_its_story() {
     assert_eq!(fake.sent("dialogue_set_fact"), [Command::DialogueSetFact { dialogue: id, key: "trust".into(), value: one }]);
 
     // The story's two events, as typed Messages on the right entity only.
-    fake.push(EmbedEvent::CheckpointReached { dialogue: id, checkpoint: "haggle".into(), edge: None, via: CrossedVia::Start });
+    fake.push(EmbedEvent::CheckpointReached { dialogue: id, checkpoint: "haggle".into(), edge: None, via: CrossedVia::Start, beat: None });
     let ended = EmbedEvent::DialogueEnded { dialogue: id, outcome: "success".into(), checkpoint: "haggle".into(), edge: Some("deal".into()), trace: None };
     fake.push(ended);
-    fake.push(EmbedEvent::CheckpointReached { dialogue: 999, checkpoint: "elsewhere".into(), edge: None, via: CrossedVia::Auto });
+    fake.push(EmbedEvent::CheckpointReached { dialogue: 999, checkpoint: "elsewhere".into(), edge: None, via: CrossedVia::Auto, beat: None });
     app.update();
     let reached = read::<CheckpointReached>(&mut app);
-    assert_eq!(reached, [CheckpointReached { entity: npc, checkpoint: "haggle".into(), edge: None, via: CrossedVia::Start }]);
+    assert_eq!(reached, [CheckpointReached { entity: npc, checkpoint: "haggle".into(), edge: None, via: CrossedVia::Start, beat: None }]);
     assert_eq!(read::<DialogueEnded>(&mut app), [DialogueEnded { entity: npc, outcome: "success".into(), trace: None }]);
     assert_eq!(transcript(&app, npc).checkpoint.as_deref(), Some("haggle"));
     assert_eq!(transcript(&app, free).checkpoint, None);
@@ -200,7 +200,7 @@ fn a_procedural_npc_on_an_entity() {
     assert!(NpcDialogue::procedural(&doc, "wei", "zh", 2).is_err(), "a cast member the document lacks");
 
     let id = transcript(&app, npc).id().unwrap();
-    let planned = EmbedEvent::DialoguePlanned { dialogue: id, outcome: PlanOutcome::Kept, checkpoints: vec![], reason: Some(PlanKeptReason::Timeout) };
+    let planned = EmbedEvent::DialoguePlanned { dialogue: id, outcome: PlanOutcome::Kept, checkpoints: vec![], reason: Some(PlanKeptReason::Timeout), beats: vec![] };
     fake.push(planned);
     let entry = TracedBeat {
         id: "p1_0".into(),
@@ -216,9 +216,35 @@ fn a_procedural_npc_on_an_entity() {
     };
     fake.push(EmbedEvent::DialogueEnded { dialogue: id, outcome: "abandoned".into(), checkpoint: "p1_0".into(), edge: None, trace: Some(vec![entry.clone()]) });
     app.update();
-    let want = DialoguePlanned { entity: npc, outcome: PlanOutcome::Kept, checkpoints: vec![], reason: Some(PlanKeptReason::Timeout) };
+    let want = DialoguePlanned { entity: npc, outcome: PlanOutcome::Kept, checkpoints: vec![], reason: Some(PlanKeptReason::Timeout), beats: vec![] };
     assert_eq!(read::<DialoguePlanned>(&mut app), [want]);
     assert_eq!(read::<DialogueEnded>(&mut app), [DialogueEnded { entity: npc, outcome: "abandoned".into(), trace: Some(vec![entry]) }]);
+}
+
+fn tea_beat(id: &str, atom: AtomKind, depth: u8, next: Option<&str>) -> Beat {
+    let exits = next.map(|to| Exit { to: to.into(), detour: None }).into_iter().collect();
+    Beat { id: id.into(), atom, depth, sketch: false, topic: Some("tea".into()), goal: None, ending: None, angle: Some("ask about the tea".into()), exits }
+}
+
+// 21.12.26j AC6: the plan's beats and the current beat reach the entity as
+// the core sent them.
+#[test]
+fn the_messages_carry_the_beats() {
+    let fake = Fake::default();
+    let mut app = app(LingaraConfig::new().source_lang("en"), &fake);
+    let npc = app.world_mut().spawn(NpcDialogue::procedural(&tea_stall(), "mei", "zh", 2).unwrap()).id();
+    app.update();
+    let id = transcript(&app, npc).id().unwrap();
+    let beats = vec![tea_beat("p1_0", AtomKind::Open, 0, Some("p1_1")), tea_beat("p1_1", AtomKind::Elicit, 1, None)];
+    let checkpoints = vec!["p1_0".to_owned(), "p1_1".to_owned()];
+    fake.push(EmbedEvent::DialoguePlanned { dialogue: id, outcome: PlanOutcome::Accepted, checkpoints: checkpoints.clone(), reason: None, beats: beats.clone() });
+    let beat = Some(beats[1].clone());
+    fake.push(EmbedEvent::CheckpointReached { dialogue: id, checkpoint: "p1_1".into(), edge: Some("p1_0_x0".into()), via: CrossedVia::Judge, beat: beat.clone() });
+    app.update();
+    assert_eq!(read::<DialoguePlanned>(&mut app), [DialoguePlanned { entity: npc, outcome: PlanOutcome::Accepted, checkpoints, reason: None, beats }]);
+    let want = CheckpointReached { entity: npc, checkpoint: "p1_1".into(), edge: Some("p1_0_x0".into()), via: CrossedVia::Judge, beat };
+    assert_eq!(read::<CheckpointReached>(&mut app), [want]);
+    assert_eq!(transcript(&app, npc).checkpoint.as_deref(), Some("p1_1"), "the transcript still follows the checkpoint");
 }
 
 // 18.12.26d AC32: an adaptive run's shift reaches its NPC's entity as a typed

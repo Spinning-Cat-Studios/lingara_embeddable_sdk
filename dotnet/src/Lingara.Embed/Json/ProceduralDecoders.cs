@@ -38,6 +38,23 @@ namespace Lingara.Embed.Json
             PlanSeq = Int(v, "plan_seq"),
         };
 
+        /// <summary>
+        /// A plan's beat (ADR 21.12.26k): <c>id</c>, <c>atom</c> and <c>depth</c> required as in the IR,
+        /// the rest false, null or empty when absent.
+        /// </summary>
+        public static PlannedBeat Planned(JsonValue v) => new PlannedBeat
+        {
+            Id = v.Str("id"),
+            Atom = GraphWords.AtomKinds.Parse(v.Str("atom")),
+            Depth = checked((int)v.Long("depth")),
+            Sketch = !v["sketch"].IsNull && v.Bool("sketch"),
+            Topic = v.OptStr("topic"),
+            Goal = v.OptStr("goal"),
+            Ending = v.OptStr("ending"),
+            Angle = v.OptStr("angle"),
+            Exits = TypeDecoders.List(v["exits"], e => new PlannedExit { To = e.Str("to"), Detour = e.OptStr("detour") }),
+        };
+
         /// <summary>A counter, absent read as 0 as the core's <c>serde(default)</c> does.</summary>
         private static int Int(JsonValue v, string key) =>
             v[key].IsNull ? 0 : int.Parse(v[key].Text ?? "0", NumberStyles.Integer, CultureInfo.InvariantCulture);

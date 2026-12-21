@@ -35,10 +35,14 @@ fn expected(event: &Value) -> (&'static str, Vec<&'static str>) {
         "error" => ("error_raised", vec!["obj"]),
         "log" => ("log_received", vec!["str", "str", "str"]),
         "closed" => ("closed", vec!["str"]),
+        // 21.12.26k §2: a procedural reach's typed signal is `beat_reached`, at calls[1].
+        "checkpoint_reached" if event.get("beat").is_some() => ("beat_reached", vec!["int", "obj"]),
         "checkpoint_reached" => ("checkpoint_reached", vec!["int", "str", "str", "str"]),
         // 3.11.26j D13: a traced end's typed signal is `dialogue_traced`, at calls[1].
         "dialogue_ended" if event.get("trace").is_some() => ("dialogue_traced", vec!["int", "array"]),
         "dialogue_ended" => ("dialogue_ended", vec!["int", "str", "str", "str"]),
+        // 21.12.26k §2: an accepted plan's typed signal is `dialogue_beats`, at calls[1].
+        "dialogue_planned" if event.get("beats").is_some() => ("dialogue_beats", vec!["int", "array"]),
         "dialogue_planned" => ("dialogue_planned", vec!["int", "str", "array", "str"]),
         // 18.12.26d AC25: (dialogue, agenda, plan).
         "dialogue_shifted" => ("dialogue_shifted", vec!["int", "array", "str"]),
@@ -217,7 +221,7 @@ fn graph_methods_and_events() {
     assert_eq!(refused(&mut b, "dialogue_set_fact", fact, Returns::Bool)["kind"], "invalid_input", "an undeclared fact");
     b.stop();
 
-    let start = EmbedEvent::CheckpointReached { dialogue: 4, checkpoint: "intro".into(), edge: None, via: lingara_embed::CrossedVia::Start };
+    let start = EmbedEvent::CheckpointReached { dialogue: 4, checkpoint: "intro".into(), edge: None, via: lingara_embed::CrossedVia::Start, beat: None };
     let calls = signals_for(&start, &mut Finished::default());
     assert_eq!(calls[1], SignalCall::new("checkpoint_reached", vec![4.into(), "intro".into(), "".into(), "start".into()]));
     let ended = EmbedEvent::DialogueEnded { dialogue: 4, outcome: lingara_embed::ABANDONED.into(), checkpoint: "intro".into(), edge: None, trace: None };
@@ -239,6 +243,46 @@ fn a_traced_end_signals_its_path_first() {
 
     let plain: EmbedEvent = serde_json::from_value(vector()["structs"]["DialogueEnded"][0].clone()).expect("a static end");
     assert_eq!(names(&signals_for(&plain, &mut Finished::default())), ["core_event", "dialogue_ended"], "a static end has no trace");
+}
+
+/// 21.12.26k AC1: an accepted plan emits `dialogue_beats` (one Dictionary per
+/// beat) just before `dialogue_planned`, and a procedural reach emits
+/// `beat_reached` just before `checkpoint_reached`, reaches after a kept plan
+/// included; a kept plan and a static reach emit neither, and the existing
+/// signals keep their four arguments.
+#[test]
+fn the_beats_reach_their_signals() {
+    for planned in vector()["structs"]["DialoguePlanned"].as_array().unwrap() {
+        let (name, kinds) = expected(planned);
+        let calls = signals_for(&serde_json::from_value(planned.clone()).unwrap(), &mut Finished::default());
+        assert_eq!((calls[1].name, calls[1].args.iter().map(kind_of).collect::<Vec<_>>()), (name, kinds), "{planned}");
+    }
+    let accepted: EmbedEvent = serde_json::from_value(vector()["structs"]["DialoguePlanned"][1].clone()).expect("an accepted plan with beats");
+    let calls = signals_for(&accepted, &mut Finished::default());
+    assert_eq!(names(&calls), ["core_event", "dialogue_beats", "dialogue_planned"], "the beats first, then the unchanged plan");
+    let beats = calls[1].args[1].as_array().expect("an Array");
+    assert_eq!(beats.len(), 3);
+    assert!(beats.iter().all(Value::is_object), "one Dictionary per beat");
+    assert_eq!(beats[0], vector()["structs"]["DialoguePlanned"][1]["beats"][0], "the IR's member names, as the core wrote them");
+    assert!(beats[1].get("sketch").is_none() && beats[2].get("exits").is_none(), "a false sketch and empty exits are omitted");
+    assert_eq!(calls[2].args.len(), 4, "dialogue_planned keeps its four arguments");
+
+    let reached: EmbedEvent = serde_json::from_value(vector()["structs"]["CheckpointReached"][0].clone()).expect("a procedural reach");
+    let calls = signals_for(&reached, &mut Finished::default());
+    assert_eq!(names(&calls), ["core_event", "beat_reached", "checkpoint_reached"], "the beat first, then the unchanged reach");
+    assert_eq!(calls[1].args, vec![Value::from(4), vector()["structs"]["CheckpointReached"][0]["beat"].clone()]);
+    assert_eq!(calls[2], SignalCall::new("checkpoint_reached", vec![4.into(), "p1_1".into(), "p1_0_x0".into(), "judge".into()]));
+
+    let kept = examples("EmbedEvent").into_iter().find(|e| e["type"] == "dialogue_planned").unwrap();
+    let kept: EmbedEvent = serde_json::from_value(kept).unwrap();
+    assert_eq!(names(&signals_for(&kept, &mut Finished::default())), ["core_event", "dialogue_planned"], "a kept plan has no beats");
+    let plain = examples("EmbedEvent").into_iter().find(|e| e["type"] == "checkpoint_reached").unwrap();
+    let plain: EmbedEvent = serde_json::from_value(plain).unwrap();
+    assert_eq!(names(&signals_for(&plain, &mut Finished::default())), ["core_event", "checkpoint_reached"], "a static reach has no beat");
+    // A reach after a kept plan is still a reach with a beat: the emission keys on `beat` alone.
+    let EmbedEvent::CheckpointReached { beat, .. } = &reached else { unreachable!() };
+    let after_kept = EmbedEvent::CheckpointReached { dialogue: 4, checkpoint: "p1_0".into(), edge: None, via: lingara_embed::CrossedVia::Start, beat: beat.clone() };
+    assert_eq!(names(&signals_for(&after_kept, &mut Finished::default())), ["core_event", "beat_reached", "checkpoint_reached"]);
 }
 
 fn leaks(value: &Value, secret: &str) -> bool {

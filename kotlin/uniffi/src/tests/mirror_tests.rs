@@ -221,6 +221,35 @@ fn the_shift_event_and_adaptive_progress_mirror_the_core() {
     assert_eq!(back.progress.and_then(|p| p.adaptive), Some(text));
 }
 
+// 21.12.26k AC3: the vector's accepted plan with beats and its procedural reach
+// land in their variants with every beat member, and `event_to_json` writes the
+// core's JSON back, a false `sketch` and empty `exits` omitted.
+#[test]
+fn the_beats_mirror_the_core() {
+    let v = vector();
+    let read = |example: &Value| {
+        let k1: core::EmbedEvent = serde_json::from_value(example.clone()).expect("K1 reads the event");
+        let mirror = crate::convert::event(&k1);
+        let written: Value = serde_json::from_str(&event_to_json(mirror.clone())).expect("event_to_json is JSON");
+        assert_eq!(&written, example, "event_to_json is K1's shape");
+        mirror
+    };
+    let planned = read(&v["structs"]["DialoguePlanned"][1]);
+    let EmbedEvent::DialoguePlanned { beats, .. } = planned else { panic!("{planned:?}") };
+    assert_eq!(beats.len(), 3);
+    assert_eq!((beats[0].atom, beats[0].depth, beats[0].topic.as_deref(), beats[0].angle.as_deref()), (AtomKind::Elicit, 0, Some("tea"), Some("ask which tea they like")));
+    assert_eq!(beats[0].exits, vec![PlannedExit { to: "p2_1".into(), detour: None }, PlannedExit { to: "p2_2".into(), detour: Some("river".into()) }]);
+    assert_eq!((beats[2].sketch, beats[2].ending.as_deref(), beats[2].exits.is_empty()), (true, Some("sold"), true));
+    assert!(!beats[1].sketch && beats[1].goal.is_none());
+
+    let reached = read(&v["structs"]["CheckpointReached"][0]);
+    let EmbedEvent::CheckpointReached { beat: Some(beat), .. } = reached else { panic!("{reached:?}") };
+    assert_eq!((beat.id.as_str(), beat.atom, beat.exits.len()), ("p1_1", AtomKind::Elicit, 1));
+
+    let kept = read(&v["structs"]["DialoguePlanned"][0]);
+    assert!(matches!(kept, EmbedEvent::DialoguePlanned { ref beats, .. } if beats.is_empty()), "no beats decode as empty");
+}
+
 // 1.10.26ae D2: the version symbol is the crate version, NUL-terminated.
 #[test]
 fn the_version_symbol_is_the_crate_version() {

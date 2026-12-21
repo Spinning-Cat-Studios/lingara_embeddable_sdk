@@ -137,6 +137,16 @@ impl LingaraEmbed {
     /// A procedural run's plan landed: `accepted` or `kept`; `reason` is "" when accepted (D9).
     #[signal]
     fn dialogue_planned(dialogue: i64, outcome: GString, checkpoints: VarArray, reason: GString);
+    /// An accepted plan's beats, one `Dictionary` per beat, just before its
+    /// `dialogue_planned` (ADR 21.12.26k §2). Absent members are omitted:
+    /// read them with `.get("sketch", false)`, `.get("exits", [])` and the like.
+    #[signal]
+    fn dialogue_beats(dialogue: i64, beats: VarArray);
+    /// The beat a procedural run is on, a `Dictionary`, just before its
+    /// `checkpoint_reached` (ADR 21.12.26k §2). Absent members are omitted:
+    /// read them with `.get("topic", "")` and the like.
+    #[signal]
+    fn beat_reached(dialogue: i64, beat: VarDictionary);
     /// An adaptive run's agenda moved: its drive ids in order, and `plan`,
     /// what the planner was doing (ADR 18.12.26d D7).
     #[signal]

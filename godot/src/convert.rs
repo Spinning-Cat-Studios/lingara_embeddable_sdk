@@ -100,21 +100,27 @@ fn typed(event: &EmbedEvent, finished: &mut Finished) -> Vec<SignalCall> {
 
 /// A graph dialogue's story (ADR 28.10.26f D8, 3.11.26j D9): an absent edge
 /// or reason is "". A traced end emits `dialogue_traced` first, so a handler
-/// on the unchanged four-argument `dialogue_ended` already has the path.
+/// on the unchanged four-argument `dialogue_ended` already has the path. The
+/// beats work the same way (ADR 21.12.26k §2): `beat_reached` just before
+/// `checkpoint_reached`, `dialogue_beats` just before `dialogue_planned`.
 fn graph_signals(event: &EmbedEvent) -> Vec<SignalCall> {
     let one = |name, args| vec![SignalCall::new(name, args)];
     match event {
-        EmbedEvent::CheckpointReached { dialogue, checkpoint, edge, via } => {
-            one("checkpoint_reached", vec![Value::from(*dialogue), checkpoint.clone().into(), edge.clone().unwrap_or_default().into(), json(via)])
+        EmbedEvent::CheckpointReached { dialogue, checkpoint, edge, via, beat } => {
+            let reached = SignalCall::new("checkpoint_reached", vec![Value::from(*dialogue), checkpoint.clone().into(), edge.clone().unwrap_or_default().into(), json(via)]);
+            let beat = beat.as_ref().map(|b| SignalCall::new("beat_reached", vec![Value::from(*dialogue), json(b)]));
+            beat.into_iter().chain([reached]).collect()
         }
         EmbedEvent::DialogueEnded { dialogue, outcome, checkpoint, edge, trace } => {
             let ended = SignalCall::new("dialogue_ended", vec![Value::from(*dialogue), json(outcome), checkpoint.clone().into(), edge.clone().unwrap_or_default().into()]);
             let traced = trace.as_ref().map(|t| SignalCall::new("dialogue_traced", vec![Value::from(*dialogue), json(t)]));
             traced.into_iter().chain([ended]).collect()
         }
-        EmbedEvent::DialoguePlanned { dialogue, outcome, checkpoints, reason } => {
+        EmbedEvent::DialoguePlanned { dialogue, outcome, checkpoints, reason, beats } => {
             let reason = reason.as_ref().map(json).unwrap_or_else(|| Value::from(""));
-            one("dialogue_planned", vec![Value::from(*dialogue), json(outcome), json(checkpoints), reason])
+            let planned = SignalCall::new("dialogue_planned", vec![Value::from(*dialogue), json(outcome), json(checkpoints), reason]);
+            let beats = (!beats.is_empty()).then(|| SignalCall::new("dialogue_beats", vec![Value::from(*dialogue), json(beats)]));
+            beats.into_iter().chain([planned]).collect()
         }
         // A stored dialogue's load (ADR 28.10.26i D5).
         EmbedEvent::DialogueLoaded { dialogue, dialogue_id, rev } => one("dialogue_loaded", vec![Value::from(*dialogue), dialogue_id.clone().into(), Value::from(*rev)]),

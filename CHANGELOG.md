@@ -1,5 +1,27 @@
 # Changelog
 
+## v0.3.0-alpha.8 — 2026-12-22
+
+
+Generated from Lingara API 2026-12-festive-robin (development) at spec backend@911796dfd667d6f5f5e944c4e0388a3c9895131d.
+
+### Added
+
+- `DialoguePlanned` carries `beats`, an accepted plan's beats in fragment order, and `CheckpointReached` carries `beat`, the beat a procedural or adaptive run is on, in the core, its JSON schema and `bevy_lingara`'s Messages. Both are absent on a kept plan and a static graph, whose events are unchanged (ADR 21.12.26j).
+- Godot: two companion signals, `dialogue_beats(dialogue, beats)` just before an accepted `dialogue_planned` and `beat_reached(dialogue, beat)` just before a procedural `checkpoint_reached`, each beat a Dictionary keyed by the IR's member names. No existing signal's arguments change (ADR 21.12.26k).
+- Kotlin and Java: `PlannedBeat` and `PlannedExit`, with `EmbedEvent.DialoguePlanned.beats` (empty when absent) and `EmbedEvent.CheckpointReached.beat` (null when absent) (ADR 21.12.26k).
+- .NET (Unity and Godot C#): `PlannedBeat` and `PlannedExit`, with `EmbedEvent.DialoguePlanned.Beats` and `EmbedEvent.CheckpointReached.Beat` (ADR 21.12.26k).
+- Unreal: `FLingaraGraphStep` decodes `Beats`, `Beat` and `bHasBeat`; no Blueprint delegate carries them yet (ADR 21.12.26k).
+- The Unity, Godot C# and Kotlin snippets log the beat a procedural reach is on (ADR 21.12.26k).
+
+### Changed
+
+- **Breaking** — Java: constructing `EmbedEvent.DialoguePlanned` or `EmbedEvent.CheckpointReached` positionally now takes the trailing `beats` (a `List`) or `beat` (nullable) argument; code that only receives the events is unaffected, and Kotlin callers keep compiling through the defaulted parameters (ADR 21.12.26k).
+
+### Fixed
+
+### Removed
+
 ## v0.3.0-alpha.7 — 2026-12-19
 
 

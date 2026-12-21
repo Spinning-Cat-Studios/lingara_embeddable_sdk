@@ -84,7 +84,7 @@ impl GraphState {
 
     /// `CheckpointReached { via: start }` where the run begins, then any auto crossings.
     pub fn start(&mut self) -> Vec<Step> {
-        let mut steps = vec![Step::Reached { checkpoint: self.current().id.clone(), edge: None, via: CrossedVia::Start }];
+        let mut steps = vec![Step::Reached { checkpoint: self.current().id.clone(), edge: None, via: CrossedVia::Start, beat: None }];
         steps.extend(self.auto_run());
         steps
     }
@@ -121,7 +121,7 @@ impl GraphState {
             Some(to) => self.checkpoint = to,
             None => return log(LogLevel::Error, format!("edge `{}` names no checkpoint `{}`, which load refuses", edge.id, edge.to)),
         }
-        Step::Reached { checkpoint: edge.to.clone(), edge: Some(edge.id.clone()), via }
+        Step::Reached { checkpoint: edge.to.clone(), edge: Some(edge.id.clone()), via, beat: None }
     }
 
     /// The judge's `transition { edge, to }`, applied after `done`: only for

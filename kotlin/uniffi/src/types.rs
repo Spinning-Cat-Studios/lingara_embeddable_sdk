@@ -15,8 +15,8 @@ use serde::{Deserialize, Serialize};
 
 pub use crate::config::{EmbedConfig, Header, SecretString, TokenSourceConfig};
 pub use crate::graph::{
-    AtomKind, FactValue, GraphSession, GraphSnapshot, KnowledgeOutcome, NpcLanguage, PlanKeptReason, PlanOutcome, ProceduralProgress, ShiftPlan, ProceduralSnapshot, TracedBeat,
-    VisitedBeat,
+    AtomKind, FactValue, GraphSession, GraphSnapshot, KnowledgeOutcome, NpcLanguage, PlanKeptReason, PlanOutcome, PlannedBeat, PlannedExit, ProceduralProgress, ShiftPlan, ProceduralSnapshot,
+    TracedBeat, VisitedBeat,
 };
 pub use crate::records::*;
 
@@ -83,7 +83,16 @@ tagged! {
         WorldSent { request: i64, event_id: String, reaction: Option<Reaction> },
         Practice { session: i64, snapshot: PracticeSnapshot },
         NpcTurn { dialogue: i64, request: i64, update: NpcTurnUpdate },
-        CheckpointReached { dialogue: i64, checkpoint: String, edge: Option<String>, via: CrossedVia },
+        /// `beat` is the beat a procedural run is on; absent on a static graph (ADR 21.12.26k §1).
+        CheckpointReached {
+            dialogue: i64,
+            checkpoint: String,
+            edge: Option<String>,
+            via: CrossedVia,
+            #[serde(default, skip_serializing_if = "Option::is_none")]
+            #[uniffi(default = None)]
+            beat: Option<PlannedBeat>,
+        },
         /// A procedural run's carries its `trace`, the whole path it took (ADR 3.11.26j D13).
         DialogueEnded {
             dialogue: i64,
@@ -94,13 +103,17 @@ tagged! {
             #[uniffi(default = None)]
             trace: Option<Vec<TracedBeat>>,
         },
-        /// A procedural run's plan landed (ADR 3.11.26j D9).
+        /// A procedural run's plan landed (ADR 3.11.26j D9); `beats` are an
+        /// accepted plan's, empty when kept (ADR 21.12.26k §1).
         DialoguePlanned {
             dialogue: i64,
             outcome: PlanOutcome,
             checkpoints: Vec<String>,
             #[serde(default, skip_serializing_if = "Option::is_none")]
             reason: Option<PlanKeptReason>,
+            #[serde(default, skip_serializing_if = "Vec::is_empty")]
+            #[uniffi(default = [])]
+            beats: Vec<PlannedBeat>,
         },
         /// A stored dialogue's revision `rev` is loaded (ADR 28.10.26i); `CheckpointReached` follows.
         DialogueLoaded { dialogue: i64, dialogue_id: String, rev: i64 },

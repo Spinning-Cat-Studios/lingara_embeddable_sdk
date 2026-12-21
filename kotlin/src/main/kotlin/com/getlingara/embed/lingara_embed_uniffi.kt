@@ -3057,6 +3057,135 @@ public object FfiConverterTypePlanWord: FfiConverterRustBuffer<PlanWord> {
 
 
 
+/**
+ * One beat of a procedural plan, the IR's `Beat` (ADR 21.12.26k §1):
+ * what `DialoguePlanned.beats` and `CheckpointReached.beat` carry.
+ * `depth` widens the IR's `u8` to an `i32`, as `TracedBeat`'s counters are.
+ */
+data class PlannedBeat (
+    var `id`: kotlin.String
+    , 
+    var `atom`: AtomKind
+    , 
+    var `depth`: kotlin.Int
+    , 
+    var `sketch`: kotlin.Boolean = false 
+    , 
+    var `topic`: kotlin.String? = null 
+    , 
+    /**
+     * Practise only.
+     */
+    var `goal`: kotlin.String? = null 
+    , 
+    /**
+     * Close only.
+     */
+    var `ending`: kotlin.String? = null 
+    , 
+    /**
+     * The planner's only free text.
+     */
+    var `angle`: kotlin.String? = null 
+    , 
+    var `exits`: List<PlannedExit> = listOf() 
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePlannedBeat: FfiConverterRustBuffer<PlannedBeat> {
+    override fun read(buf: ByteBuffer): PlannedBeat {
+        return PlannedBeat(
+            FfiConverterString.read(buf),
+            FfiConverterTypeAtomKind.read(buf),
+            FfiConverterInt.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterSequenceTypePlannedExit.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PlannedBeat) = (
+            FfiConverterString.allocationSize(value.`id`) +
+            FfiConverterTypeAtomKind.allocationSize(value.`atom`) +
+            FfiConverterInt.allocationSize(value.`depth`) +
+            FfiConverterBoolean.allocationSize(value.`sketch`) +
+            FfiConverterOptionalString.allocationSize(value.`topic`) +
+            FfiConverterOptionalString.allocationSize(value.`goal`) +
+            FfiConverterOptionalString.allocationSize(value.`ending`) +
+            FfiConverterOptionalString.allocationSize(value.`angle`) +
+            FfiConverterSequenceTypePlannedExit.allocationSize(value.`exits`)
+    )
+
+    override fun write(value: PlannedBeat, buf: ByteBuffer) {
+            FfiConverterString.write(value.`id`, buf)
+            FfiConverterTypeAtomKind.write(value.`atom`, buf)
+            FfiConverterInt.write(value.`depth`, buf)
+            FfiConverterBoolean.write(value.`sketch`, buf)
+            FfiConverterOptionalString.write(value.`topic`, buf)
+            FfiConverterOptionalString.write(value.`goal`, buf)
+            FfiConverterOptionalString.write(value.`ending`, buf)
+            FfiConverterOptionalString.write(value.`angle`, buf)
+            FfiConverterSequenceTypePlannedExit.write(value.`exits`, buf)
+    }
+}
+
+
+
+/**
+ * A way out of a beat, one level deeper: no `detour` is the done exit,
+ * a topic id a player-led branch on that topic.
+ */
+data class PlannedExit (
+    var `to`: kotlin.String
+    , 
+    var `detour`: kotlin.String? = null 
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePlannedExit: FfiConverterRustBuffer<PlannedExit> {
+    override fun read(buf: ByteBuffer): PlannedExit {
+        return PlannedExit(
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PlannedExit) = (
+            FfiConverterString.allocationSize(value.`to`) +
+            FfiConverterOptionalString.allocationSize(value.`detour`)
+    )
+
+    override fun write(value: PlannedExit, buf: ByteBuffer) {
+            FfiConverterString.write(value.`to`, buf)
+            FfiConverterOptionalString.write(value.`detour`, buf)
+    }
+}
+
+
+
 data class PracticeQuestion (
     /**
      * The plan's free `type` string.
@@ -4744,11 +4873,15 @@ sealed class EmbedEvent {
         companion object
     }
     
+    /**
+     * `beat` is the beat a procedural run is on; absent on a static graph (ADR 21.12.26k §1).
+     */
     data class CheckpointReached(
         val `dialogue`: kotlin.Long, 
         val `checkpoint`: kotlin.String, 
         val `edge`: kotlin.String?, 
-        val `via`: com.getlingara.embed.CrossedVia) : EmbedEvent()
+        val `via`: com.getlingara.embed.CrossedVia, 
+        val `beat`: com.getlingara.embed.PlannedBeat? = null ) : EmbedEvent()
         
     {
         
@@ -4773,13 +4906,15 @@ sealed class EmbedEvent {
     }
     
     /**
-     * A procedural run's plan landed (ADR 3.11.26j D9).
+     * A procedural run's plan landed (ADR 3.11.26j D9); `beats` are an
+     * accepted plan's, empty when kept (ADR 21.12.26k §1).
      */
     data class DialoguePlanned(
         val `dialogue`: kotlin.Long, 
         val `outcome`: com.getlingara.embed.PlanOutcome, 
         val `checkpoints`: List<kotlin.String>, 
-        val `reason`: com.getlingara.embed.PlanKeptReason?) : EmbedEvent()
+        val `reason`: com.getlingara.embed.PlanKeptReason?, 
+        val `beats`: List<com.getlingara.embed.PlannedBeat> = listOf() ) : EmbedEvent()
         
     {
         
@@ -4945,6 +5080,7 @@ public object FfiConverterTypeEmbedEvent : FfiConverterRustBuffer<EmbedEvent>{
                 FfiConverterString.read(buf),
                 FfiConverterOptionalString.read(buf),
                 FfiConverterTypeCrossedVia.read(buf),
+                FfiConverterOptionalTypePlannedBeat.read(buf),
                 )
             8 -> EmbedEvent.DialogueEnded(
                 FfiConverterLong.read(buf),
@@ -4958,6 +5094,7 @@ public object FfiConverterTypeEmbedEvent : FfiConverterRustBuffer<EmbedEvent>{
                 FfiConverterTypePlanOutcome.read(buf),
                 FfiConverterSequenceString.read(buf),
                 FfiConverterOptionalTypePlanKeptReason.read(buf),
+                FfiConverterSequenceTypePlannedBeat.read(buf),
                 )
             10 -> EmbedEvent.DialogueLoaded(
                 FfiConverterLong.read(buf),
@@ -5062,6 +5199,7 @@ public object FfiConverterTypeEmbedEvent : FfiConverterRustBuffer<EmbedEvent>{
                 + FfiConverterString.allocationSize(value.`checkpoint`)
                 + FfiConverterOptionalString.allocationSize(value.`edge`)
                 + FfiConverterTypeCrossedVia.allocationSize(value.`via`)
+                + FfiConverterOptionalTypePlannedBeat.allocationSize(value.`beat`)
             )
         }
         is EmbedEvent.DialogueEnded -> {
@@ -5083,6 +5221,7 @@ public object FfiConverterTypeEmbedEvent : FfiConverterRustBuffer<EmbedEvent>{
                 + FfiConverterTypePlanOutcome.allocationSize(value.`outcome`)
                 + FfiConverterSequenceString.allocationSize(value.`checkpoints`)
                 + FfiConverterOptionalTypePlanKeptReason.allocationSize(value.`reason`)
+                + FfiConverterSequenceTypePlannedBeat.allocationSize(value.`beats`)
             )
         }
         is EmbedEvent.DialogueLoaded -> {
@@ -5209,6 +5348,7 @@ public object FfiConverterTypeEmbedEvent : FfiConverterRustBuffer<EmbedEvent>{
                 FfiConverterString.write(value.`checkpoint`, buf)
                 FfiConverterOptionalString.write(value.`edge`, buf)
                 FfiConverterTypeCrossedVia.write(value.`via`, buf)
+                FfiConverterOptionalTypePlannedBeat.write(value.`beat`, buf)
                 Unit
             }
             is EmbedEvent.DialogueEnded -> {
@@ -5226,6 +5366,7 @@ public object FfiConverterTypeEmbedEvent : FfiConverterRustBuffer<EmbedEvent>{
                 FfiConverterTypePlanOutcome.write(value.`outcome`, buf)
                 FfiConverterSequenceString.write(value.`checkpoints`, buf)
                 FfiConverterOptionalTypePlanKeptReason.write(value.`reason`, buf)
+                FfiConverterSequenceTypePlannedBeat.write(value.`beats`, buf)
                 Unit
             }
             is EmbedEvent.DialogueLoaded -> {
@@ -6829,6 +6970,38 @@ public object FfiConverterOptionalTypePlanSummary: FfiConverterRustBuffer<PlanSu
 /**
  * @suppress
  */
+public object FfiConverterOptionalTypePlannedBeat: FfiConverterRustBuffer<PlannedBeat?> {
+    override fun read(buf: ByteBuffer): PlannedBeat? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypePlannedBeat.read(buf)
+    }
+
+    override fun allocationSize(value: PlannedBeat?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypePlannedBeat.allocationSize(value)
+        }
+    }
+
+    override fun write(value: PlannedBeat?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypePlannedBeat.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalTypePracticeQuestion: FfiConverterRustBuffer<PracticeQuestion?> {
     override fun read(buf: ByteBuffer): PracticeQuestion? {
         if (buf.get().toInt() == 0) {
@@ -7411,6 +7584,62 @@ public object FfiConverterSequenceTypePlanWord: FfiConverterRustBuffer<List<Plan
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypePlanWord.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypePlannedBeat: FfiConverterRustBuffer<List<PlannedBeat>> {
+    override fun read(buf: ByteBuffer): List<PlannedBeat> {
+        val len = buf.getInt()
+        return List<PlannedBeat>(len) {
+            FfiConverterTypePlannedBeat.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<PlannedBeat>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypePlannedBeat.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<PlannedBeat>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypePlannedBeat.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypePlannedExit: FfiConverterRustBuffer<List<PlannedExit>> {
+    override fun read(buf: ByteBuffer): List<PlannedExit> {
+        val len = buf.getInt()
+        return List<PlannedExit>(len) {
+            FfiConverterTypePlannedExit.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<PlannedExit>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypePlannedExit.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<PlannedExit>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypePlannedExit.write(it, buf)
         }
     }
 }

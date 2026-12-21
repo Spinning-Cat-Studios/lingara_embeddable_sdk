@@ -60,11 +60,66 @@ namespace
 			&& ReadNpcTurnUpdate(OptObject(O, TEXT("update")), Out.NpcTurn.Update);
 	}
 
+	// A plan's beat, the IR's `Beat` (ADR 21.12.26k §1): id, atom and depth are
+	// required, as in the IR; the rest are false, empty or none when absent.
+	bool ReadPlannedBeat(const FObjectPtr& E, FLingaraPlannedBeat& Beat)
+	{
+		if (!E.IsValid())
+		{
+			return false;
+		}
+		E->TryGetBoolField(TEXT("sketch"), Beat.bSketch);
+		Beat.Topic = OptString(E, TEXT("topic"));
+		Beat.Goal = OptString(E, TEXT("goal"));
+		Beat.Ending = OptString(E, TEXT("ending"));
+		Beat.Angle = OptString(E, TEXT("angle"));
+		const TArray<TSharedPtr<FJsonValue>>* Exits = nullptr;
+		if (E->TryGetArrayField(TEXT("exits"), Exits))
+		{
+			for (const TSharedPtr<FJsonValue>& Value : *Exits)
+			{
+				const FObjectPtr X = Value->AsObject();
+				FLingaraPlannedExit& Exit = Beat.Exits.AddDefaulted_GetRef();
+				X->TryGetStringField(TEXT("to"), Exit.To);
+				Exit.Detour = OptString(X, TEXT("detour"));
+			}
+		}
+		return E->TryGetStringField(TEXT("id"), Beat.Id) && E->TryGetStringField(TEXT("atom"), Beat.Atom)
+			&& E->TryGetNumberField(TEXT("depth"), Beat.Depth);
+	}
+
+	// A procedural reach's beat (ADR 21.12.26k §2); a static reach has none.
 	bool CheckpointReached(const FObjectPtr& O, FLingaraDecodedEvent& Out)
 	{
 		Out.Graph.Edge = OptString(O, TEXT("edge"));
 		Out.Graph.Via = OptString(O, TEXT("via"));
+		if (const FObjectPtr Beat = OptObject(O, TEXT("beat")))
+		{
+			Out.Graph.bHasBeat = ReadPlannedBeat(Beat, Out.Graph.Beat);
+			if (!Out.Graph.bHasBeat)
+			{
+				return false;
+			}
+		}
 		return ReadId(O, TEXT("dialogue"), Out.Graph.Dialogue) && O->TryGetStringField(TEXT("checkpoint"), Out.Graph.Checkpoint);
+	}
+
+	// An accepted plan's beats (ADR 21.12.26k §2); a kept plan has none.
+	bool ReadPlannedBeats(const FObjectPtr& O, TArray<FLingaraPlannedBeat>& Out)
+	{
+		const TArray<TSharedPtr<FJsonValue>>* Entries = nullptr;
+		if (!O->TryGetArrayField(TEXT("beats"), Entries))
+		{
+			return true;
+		}
+		for (const TSharedPtr<FJsonValue>& Value : *Entries)
+		{
+			if (!ReadPlannedBeat(Value->AsObject(), Out.AddDefaulted_GetRef()))
+			{
+				return false;
+			}
+		}
+		return true;
 	}
 
 	// A procedural run's path (ADR 3.11.26j D13); a static end has no `trace`.
@@ -106,7 +161,8 @@ namespace
 	{
 		Out.Graph.Reason = OptString(O, TEXT("reason"));
 		O->TryGetStringArrayField(TEXT("checkpoints"), Out.Graph.Checkpoints);
-		return ReadId(O, TEXT("dialogue"), Out.Graph.Dialogue) && O->TryGetStringField(TEXT("outcome"), Out.Graph.Outcome);
+		return ReadPlannedBeats(O, Out.Graph.Beats) && ReadId(O, TEXT("dialogue"), Out.Graph.Dialogue)
+			&& O->TryGetStringField(TEXT("outcome"), Out.Graph.Outcome);
 	}
 
 	bool DialogueLoaded(const FObjectPtr& O, FLingaraDecodedEvent& Out)

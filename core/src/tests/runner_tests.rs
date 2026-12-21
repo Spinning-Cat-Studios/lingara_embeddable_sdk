@@ -46,7 +46,7 @@ fn offered(s: &GraphState) -> Vec<String> {
 }
 
 fn reached(checkpoint: &str, edge: Option<&str>, via: CrossedVia) -> Step {
-    Step::Reached { checkpoint: checkpoint.into(), edge: edge.map(Into::into), via }
+    Step::Reached { checkpoint: checkpoint.into(), edge: edge.map(Into::into), via, beat: None }
 }
 
 fn is_log(step: &Step, want: LogLevel) -> bool {

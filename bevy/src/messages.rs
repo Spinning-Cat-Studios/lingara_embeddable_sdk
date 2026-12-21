@@ -4,6 +4,7 @@
 use bevy::ecs::entity::Entity;
 use bevy::ecs::message::Message;
 use bevy::ecs::resource::Resource;
+use lingara_embed::dialogue_ir::procedural::Beat;
 use lingara_embed::{
     CloseReason, CrossedVia, EmbedError, EmbedEvent, EmbedStatus, FactValue, Header, KnowledgeOutcome, LingaraEvent, PlanKeptReason, PlanOutcome,
     PracticeSnapshot, PracticeSource, Reaction, RequestId, Secret, ShiftPlan, TokenReason, TracedBeat, UpdateAvailable, WorldContext,
@@ -58,13 +59,16 @@ pub struct NpcReplied {
 }
 
 /// A graph NPC's story reached `checkpoint`: by its load (`Start`), an
-/// edge with no `when` (`Auto`) or the judge (`Judge`), across `edge`.
+/// edge with no `when` (`Auto`) or the judge (`Judge`), across `edge`. A
+/// procedural or adaptive NPC's names the `beat` it is on (ADR 21.12.26j);
+/// a static one's is `None`.
 #[derive(Message, Debug, Clone, PartialEq, Eq)]
 pub struct CheckpointReached {
     pub entity: Entity,
     pub checkpoint: String,
     pub edge: Option<String>,
     pub via: CrossedVia,
+    pub beat: Option<Beat>,
 }
 
 /// A graph NPC's story ended on `outcome`: a declared ending's id, or
@@ -79,14 +83,16 @@ pub struct DialogueEnded {
 }
 
 /// A procedural NPC's plan landed (ADR 3.11.26j D10): `accepted`, with the
-/// new expansion's checkpoint ids, or `kept`, with why. The NPC talks on
-/// either way; a game may show that it is "thinking ahead".
+/// new expansion's checkpoint ids and the fragment's `beats` (ADR
+/// 21.12.26j), or `kept`, with why and no beats. The NPC talks on either
+/// way; a game may show that it is "thinking ahead".
 #[derive(Message, Debug, Clone, PartialEq, Eq)]
 pub struct DialoguePlanned {
     pub entity: Entity,
     pub outcome: PlanOutcome,
     pub checkpoints: Vec<String>,
     pub reason: Option<PlanKeptReason>,
+    pub beats: Vec<Beat>,
 }
 
 /// An adaptive NPC's agenda moved (ADR 18.12.26d D7): its drive ids, most

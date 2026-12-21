@@ -211,6 +211,20 @@ fn procedural_variants_match_the_shape_vector() {
     }
 }
 
+// 21.12.26j AC7
+#[test]
+fn the_beat_vectors_round_trip() {
+    let v = vector();
+    let planned: EmbedEvent = round_trip(&v["structs"]["DialoguePlanned"][1]);
+    let EmbedEvent::DialoguePlanned { beats, .. } = &planned else { panic!("{planned:?}") };
+    assert_eq!(beats.iter().map(|b| b.id.as_str()).collect::<Vec<_>>(), ["p1_1", "p2_1", "p2_2"]);
+    assert!(beats[0].angle.is_some() && beats[0].exits[1].detour.as_deref() == Some("river") && beats[2].sketch);
+    let reached: EmbedEvent = round_trip(&v["structs"]["CheckpointReached"][0]);
+    assert!(matches!(&reached, EmbedEvent::CheckpointReached { beat: Some(b), .. } if b.id == "p1_1" && b.atom == AtomKind::Elicit));
+    let committed = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../ffi/schema/messages.schema.json")).expect("messages.schema.json");
+    assert!(committed.contains("\"Beat\""), "messages.schema.json lacks Beat: run make ffi-schema");
+}
+
 // 18.12.26d AC16
 #[test]
 fn dialogue_shifted_round_trips() {

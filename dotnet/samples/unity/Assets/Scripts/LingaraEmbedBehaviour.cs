@@ -121,6 +121,8 @@ public sealed class LingaraEmbedBehaviour : MonoBehaviour
                     Debug.LogWarning($"[lingara] update available: latest {update.Latest ?? "none"}, deprecated {update.Deprecated}: {update.Message}");
                     break;
                 case EmbedEvent.DialogueKnowledge knowledge: LogKnowledge(knowledge); break;
+                // A procedural run's reach names the beat it is on; a static graph's has none.
+                case EmbedEvent.CheckpointReached { Beat: { } beat }: Debug.Log($"[lingara] beat {beat.Atom} {beat.Topic ?? "-"}"); break;
             }
         }
     }
@@ -227,7 +229,7 @@ public sealed class LingaraEmbedBehaviour : MonoBehaviour
         .Termination(30, 10, r => r.Success("tea_paid", "bought").Stall(6, "left").OnLimit("left"));
 
     // The core plans Mei's first beats before her first CheckpointReached; each plan arrives as
-    // DialoguePlanned, and DialogueEnded carries the path the player took, as beat ids.
+    // DialoguePlanned with its beats, and DialogueEnded carries the path the player took, as beat ids.
     public DialogueId LoadMei(string sourceLang) =>
         Client.DialogueLoad(MarketGossip().ToCanonicalJson(), new GraphSession { Npc = "mei", SourceLang = sourceLang, TargetLang = "zh", Level = 2 });
     // lingara:end

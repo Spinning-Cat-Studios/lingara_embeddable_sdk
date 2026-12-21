@@ -14,7 +14,7 @@ use lingara_embed::{Command, CommandOutcome, DialogueId, EmbedError, EmbedEvent,
 
 use crate::core::{Lingara, closed};
 use crate::messages::{
-    DialogueKnowledge, LingaraError, LingaraEventReceived, LingaraRawEvent, LingaraStatus, LingaraTokenNeeded, LingaraUpdateAvailable, WorldContextChanged,
+    CheckpointReached, DialogueKnowledge, DialoguePlanned, LingaraError, LingaraEventReceived, LingaraRawEvent, LingaraStatus, LingaraTokenNeeded, LingaraUpdateAvailable, WorldContextChanged,
     WorldContextSent,
 };
 use crate::plugin::Settings;
@@ -73,10 +73,14 @@ fn route(world: &mut World, event: EmbedEvent) {
         EmbedEvent::Practice { session, snapshot } => practice::on_snapshot(world, session, snapshot),
         EmbedEvent::NpcTurn { dialogue, request, update } => dialogue::on_turn(world, dialogue, request, update),
         // A graph dialogue's story (ADR 28.10.26g D6).
-        EmbedEvent::CheckpointReached { dialogue, checkpoint, edge, via } => dialogue::on_checkpoint(world, dialogue, checkpoint, edge, via),
+        EmbedEvent::CheckpointReached { dialogue, checkpoint, edge, via, beat } => {
+            dialogue::on_checkpoint(world, dialogue, |entity| CheckpointReached { entity, checkpoint, edge, via, beat })
+        }
         EmbedEvent::DialogueEnded { dialogue, outcome, checkpoint, trace, .. } => dialogue::on_ended(world, dialogue, outcome, checkpoint, trace),
         // A procedural NPC's plan (ADR 3.11.26j D10).
-        EmbedEvent::DialoguePlanned { dialogue, outcome, checkpoints, reason } => dialogue::on_planned(world, dialogue, outcome, checkpoints, reason),
+        EmbedEvent::DialoguePlanned { dialogue, outcome, checkpoints, reason, beats } => {
+            dialogue::on_planned(world, dialogue, |entity| DialoguePlanned { entity, outcome, checkpoints, reason, beats })
+        }
         // An adaptive NPC's agenda (ADR 18.12.26d D7).
         EmbedEvent::DialogueShifted { dialogue, agenda, plan } => dialogue::on_shifted(world, dialogue, agenda, plan),
         // A stored dialogue's load (ADR 28.10.26i D5), typed by H1 (ADR 3.11.26f §5).

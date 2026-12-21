@@ -206,6 +206,10 @@ fn raise_the_alarm(keys: Res<ButtonInput<KeyCode>>, npcs: Query<Entity, With<Npc
 fn follow_the_story(mut reached: MessageReader<CheckpointReached>, mut ended: MessageReader<DialogueEnded>) {
     for step in reached.read() {
         info!("now at {} (via {:?})", step.checkpoint, step.via);
+        // A procedural or adaptive NPC also names the beat it is on.
+        if let Some(beat) = &step.beat {
+            info!("on beat {}: {:?} about {:?}", beat.id, beat.atom, beat.topic);
+        }
     }
     for end in ended.read() {
         if end.outcome == "success" {

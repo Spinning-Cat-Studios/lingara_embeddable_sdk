@@ -43,6 +43,7 @@ namespace Lingara.Embed.Events
                 Checkpoint = v.Str("checkpoint"),
                 Edge = v.OptStr("edge"),
                 Via = GraphWords.CrossedVias.Parse(v.Str("via")),
+                Beat = v["beat"].IsNull ? null : ProceduralDecoders.Planned(v["beat"]),
             },
             ["dialogue_ended"] = v => new EmbedEvent.DialogueEnded
             {
@@ -58,6 +59,7 @@ namespace Lingara.Embed.Events
                 Outcome = GraphWords.PlanOutcomes.Parse(v.Str("outcome")),
                 Checkpoints = TypeDecoders.List(v["checkpoints"], c => c.AsString() ?? string.Empty),
                 Reason = v["reason"].IsNull ? (PlanKeptReason?)null : GraphWords.PlanKeptReasons.Parse(v.Str("reason")),
+                Beats = TypeDecoders.List(v["beats"], ProceduralDecoders.Planned),
             },
             ["dialogue_shifted"] = v => new EmbedEvent.DialogueShifted
             {

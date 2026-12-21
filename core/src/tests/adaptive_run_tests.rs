@@ -227,6 +227,26 @@ fn topics_go_out_only_with_edges() {
     assert!(turn_bodies(&procedural)[0]["checkpoint"].get("topics").is_none(), "a procedural run never sends them");
 }
 
+// 21.12.26j AC5
+#[test]
+fn a_shift_plan_carries_its_beats() {
+    let shifted = fragment("p1_0", vec![
+        to(beat("p1_0", "open", 0), "p2_1"),
+        to(on(beat("p2_1", "reveal", 1), "river"), "p2_2"),
+        ending(beat("p2_2", "close", 2), "sold"),
+    ]);
+    let run = scripted(&adaptive_stall(None), session(), vec![planned(first_plan()), planned(shifted.clone())], vec![bearing("river")]);
+    let mut events = run.say();
+    events.extend(run.quiet());
+    assert_eq!(reasons(&run), ["start", "shift"]);
+    let beats = events.iter().find_map(|e| match e {
+        EmbedEvent::DialoguePlanned { outcome: PlanOutcome::Accepted, beats, .. } => Some(beats.clone()),
+        _ => None,
+    });
+    let want: Vec<lingara_dialogue_ir::procedural::Beat> = serde_json::from_value(shifted["beats"].clone()).unwrap();
+    assert_eq!(beats, Some(want), "{events:?}");
+}
+
 // 18.12.26d AC5
 #[test]
 fn a_shift_over_threshold_asks_one_shift_plan() {

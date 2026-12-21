@@ -20,6 +20,9 @@ const TYPES := {
 	"dialogue_ended": [TYPE_INT, TYPE_STRING, TYPE_STRING, TYPE_STRING],
 	"dialogue_traced": [TYPE_INT, TYPE_ARRAY],
 	"dialogue_planned": [TYPE_INT, TYPE_STRING, TYPE_ARRAY, TYPE_STRING],
+	# ADR 21.12.26k: (dialogue, beats) and (dialogue, beat).
+	"dialogue_beats": [TYPE_INT, TYPE_ARRAY],
+	"beat_reached": [TYPE_INT, TYPE_DICTIONARY],
 	# ADR 18.12.26d: (dialogue, agenda, plan).
 	"dialogue_shifted": [TYPE_INT, TYPE_ARRAY, TYPE_STRING],
 	"dialogue_loaded": [TYPE_INT, TYPE_STRING, TYPE_INT],

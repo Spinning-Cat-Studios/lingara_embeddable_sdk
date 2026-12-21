@@ -20,6 +20,7 @@ mod lifecycle_tests;
 mod machine_tests;
 mod package_shape_tests;
 mod practice_io_tests;
+mod procedural_beats_tests;
 mod procedural_dialogue_tests;
 mod procedural_fixture;
 mod queue_tests;

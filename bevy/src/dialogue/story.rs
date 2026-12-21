@@ -4,19 +4,22 @@
 
 use bevy::ecs::entity::Entity;
 use bevy::ecs::world::World;
-use lingara_embed::{CrossedVia, DialogueId, EmbedError, PlanKeptReason, PlanOutcome, ShiftPlan, TracedBeat};
+use lingara_embed::{DialogueId, EmbedError, ShiftPlan, TracedBeat};
 
 use super::NpcTranscript;
 use crate::frame::Routes;
 use crate::messages::{CheckpointReached, DialogueEnded, DialogueKnowledge, DialogueLoadFailed, DialogueLoaded, DialoguePlanned, DialogueShifted};
 
 /// K1's `CheckpointReached`, onto the transcript and out as a Message.
-pub(crate) fn on_checkpoint(world: &mut World, dialogue: DialogueId, checkpoint: String, edge: Option<String>, via: CrossedVia) {
+/// `reached` builds it once the entity is known (the `on_knowledge` shape),
+/// so the beat rides along without a sixth parameter (ADR 21.12.26j §4).
+pub(crate) fn on_checkpoint(world: &mut World, dialogue: DialogueId, reached: impl FnOnce(Entity) -> CheckpointReached) {
     let Some(&entity) = world.resource::<Routes>().dialogues.get(&dialogue) else { return };
+    let message = reached(entity);
     if let Some(mut transcript) = world.get_mut::<NpcTranscript>(entity) {
-        transcript.checkpoint = Some(checkpoint.clone());
+        transcript.checkpoint = Some(message.checkpoint.clone());
     }
-    world.write_message(CheckpointReached { entity, checkpoint, edge, via });
+    world.write_message(message);
 }
 
 /// K1's `DialogueEnded`: the story is over; the dialogue stays open until
@@ -30,10 +33,11 @@ pub(crate) fn on_ended(world: &mut World, dialogue: DialogueId, outcome: String,
     world.write_message(DialogueEnded { entity, outcome, trace });
 }
 
-/// A procedural NPC's plan landed (ADR 3.11.26j D10), out as a Message.
-pub(crate) fn on_planned(world: &mut World, dialogue: DialogueId, outcome: PlanOutcome, checkpoints: Vec<String>, reason: Option<PlanKeptReason>) {
+/// A procedural NPC's plan landed (ADR 3.11.26j D10), out as a Message
+/// that `planned` builds once the entity is known (ADR 21.12.26j §4).
+pub(crate) fn on_planned(world: &mut World, dialogue: DialogueId, planned: impl FnOnce(Entity) -> DialoguePlanned) {
     let Some(&entity) = world.resource::<Routes>().dialogues.get(&dialogue) else { return };
-    world.write_message(DialoguePlanned { entity, outcome, checkpoints, reason });
+    world.write_message(planned(entity));
 }
 
 /// An adaptive NPC's agenda moved (ADR 18.12.26d D7), out as a Message on

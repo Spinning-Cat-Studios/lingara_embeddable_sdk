@@ -145,7 +145,10 @@ Every binding over the core replays every case through its own surface.
   procedural` document waits in `loading` and sends one `planDialogue` with
   `reason: start` and `id_prefix: p1`; a valid `planned` answer starts the run
   on its anchor and a `kept` one on the crate's seed, `dialogue_planned`
-  before `checkpoint_reached` (`via: start`) either way. A beat crossing sends
+  before `checkpoint_reached` (`via: start`) either way. An accepted
+  `dialogue_planned` carries `beats`, the fragment's beats in order (a kept one
+  carries none), and every procedural `checkpoint_reached` carries `beat`, the
+  beat it is on, the start reach's included (ADR 21.12.26j). A beat crossing sends
   `crossed` (or `exhausted`, when the beat entered leads only to sketches)
   with `current` and the frontier unpruned, at most once per beat and one call
   at a time; a fragment the core's own `within_spec` refuses is `kept`

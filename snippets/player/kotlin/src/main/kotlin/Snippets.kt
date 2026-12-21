@@ -61,6 +61,8 @@ class Snippets(
                 is EmbedEvent.Error -> println("Lingara error: ${event.error.message}")
                 // Once per session, for you: log it, never draw it for the player.
                 is EmbedEvent.UpdateAvailable -> println("Lingara update: latest ${event.latest}, deprecated ${event.deprecated}")
+                // A procedural run's reach names the beat it is on; a static graph's has none.
+                is EmbedEvent.CheckpointReached -> event.beat?.let { println("Lingara beat: ${it.atom} ${it.topic ?: "-"}") }
                 else -> Unit
             }
         }
@@ -137,7 +139,8 @@ class Snippets(
     }
 
     // The core plans Mei's first beats before her first CheckpointReached; each
-    // plan arrives as DialoguePlanned, and DialogueEnded carries the path taken.
+    // plan arrives as DialoguePlanned with its beats, and DialogueEnded carries
+    // the path taken.
     fun loadMei(): Long {
         val session =
             GraphSession(

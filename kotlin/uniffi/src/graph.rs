@@ -160,6 +160,45 @@ record! {
         pub plan_seq: i32,
     }
 
+    /// One beat of a procedural plan, the IR's `Beat` (ADR 21.12.26k §1):
+    /// what `DialoguePlanned.beats` and `CheckpointReached.beat` carry.
+    /// `depth` widens the IR's `u8` to an `i32`, as `TracedBeat`'s counters are.
+    pub struct PlannedBeat {
+        pub id: String,
+        pub atom: AtomKind,
+        pub depth: i32,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        #[uniffi(default = false)]
+        pub sketch: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[uniffi(default = None)]
+        pub topic: Option<String>,
+        /// Practise only.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[uniffi(default = None)]
+        pub goal: Option<String>,
+        /// Close only.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[uniffi(default = None)]
+        pub ending: Option<String>,
+        /// The planner's only free text.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[uniffi(default = None)]
+        pub angle: Option<String>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[uniffi(default = [])]
+        pub exits: Vec<PlannedExit>,
+    }
+
+    /// A way out of a beat, one level deeper: no `detour` is the done exit,
+    /// a topic id a player-led branch on that topic.
+    pub struct PlannedExit {
+        pub to: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[uniffi(default = None)]
+        pub detour: Option<String>,
+    }
+
     /// A procedural run's counters and trace, saved beside its frontier.
     pub struct ProceduralProgress {
         #[serde(default)]

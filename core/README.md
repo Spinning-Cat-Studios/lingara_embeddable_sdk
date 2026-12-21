@@ -324,6 +324,14 @@ calls.
   landed: `accepted` with the new expansion's checkpoint ids, or `kept` with
   `stale`, `rejected`, `unavailable`, `timeout` or `unparseable`. The run
   never depends on a game reading it.
+- **The beats.** An accepted `DialoguePlanned` also carries `beats`, the
+  fragment's beats in order, anchor first: each one's atom, topic, goal,
+  ending, angle and exits (`dialogue_ir::procedural::Beat`). Every procedural
+  or adaptive `CheckpointReached`, the start reach included, carries `beat`,
+  the beat that checkpoint belongs to (`p1_2_again` is `p1_2`'s). A kept plan
+  carries no `beats` and a static graph's reach no `beat`, so their JSON is
+  unchanged. A game can show the plan and the current beat with no state of
+  its own (ADR 21.12.26j).
 - **Termination.** The core ends the run: an ending edge; the success goal's
   predicate; `max_beats` and `max_turns` (on `on_limit`, default
   `abandoned`); and `stall.turns` turns with no crossing or accepted replan.

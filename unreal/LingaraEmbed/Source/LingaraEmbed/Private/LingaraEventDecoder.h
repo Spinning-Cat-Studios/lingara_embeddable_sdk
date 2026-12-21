@@ -29,6 +29,30 @@ struct FLingaraTracedBeat
 	int64 PlanSeq = 0;
 };
 
+// A way out of a plan's beat, one level deeper: an empty Detour is the done
+// exit, a topic id a player-led branch on that topic (ADR 21.12.26k).
+struct FLingaraPlannedExit
+{
+	FString To;
+	FString Detour;
+};
+
+// One beat of a procedural plan, the IR's `Beat` (ADR 21.12.26k §1). An
+// absent optional member is empty, an absent sketch false; Depth widens the
+// IR's u8, as the trace's counters are widened.
+struct FLingaraPlannedBeat
+{
+	FString Id;
+	FString Atom;
+	int32 Depth = 0;
+	bool bSketch = false;
+	FString Topic;
+	FString Goal;
+	FString Ending;
+	FString Angle;
+	TArray<FLingaraPlannedExit> Exits;
+};
+
 // A graph dialogue's story step (ADR 28.10.26f): `checkpoint_reached` sets
 // Via, `dialogue_ended` sets Outcome, the ending's id as the dialogue
 // declares it or "abandoned" (ADR 3.11.26g §11.3); an absent edge is empty. A stored
@@ -36,7 +60,9 @@ struct FLingaraTracedBeat
 // `dialogue_load_failed` sets Dialogue and the event's Error (ADR 28.10.26i).
 // A procedural run's `dialogue_ended` also sets Trace, and its
 // `dialogue_planned` sets Outcome (`accepted` or `kept`), Checkpoints and
-// Reason (ADR 3.11.26j). No delegate carries it until K2 types it.
+// Reason (ADR 3.11.26j). An accepted plan also sets Beats, and a procedural
+// reach sets Beat and bHasBeat (ADR 21.12.26k). No delegate carries it until
+// K2 types it.
 struct FLingaraGraphStep
 {
 	int64 Dialogue = 0;
@@ -49,6 +75,9 @@ struct FLingaraGraphStep
 	FString Reason;
 	TArray<FString> Checkpoints;
 	TArray<FLingaraTracedBeat> Trace;
+	TArray<FLingaraPlannedBeat> Beats;
+	bool bHasBeat = false;
+	FLingaraPlannedBeat Beat;
 };
 
 // What a load found of its dialogue's `knowledge` file (ADR 18.12.26h §6):

@@ -20,11 +20,14 @@ use crate::types::{LogLevel, PlanKeptReason, PlanOutcome};
 type Refused = (PlanKeptReason, Option<Step>);
 
 fn kept(reason: PlanKeptReason) -> Step {
-    Step::Planned { outcome: PlanOutcome::Kept, checkpoints: Vec::new(), reason: Some(reason) }
+    Step::Planned { outcome: PlanOutcome::Kept, checkpoints: Vec::new(), reason: Some(reason), beats: Vec::new() }
 }
 
-fn accepted(ir: &DialogueIr) -> Step {
-    Step::Planned { outcome: PlanOutcome::Accepted, checkpoints: ir.checkpoints.iter().map(|c| c.id.clone()).collect(), reason: None }
+/// The accepted plan's event: the expansion's ids, and the checked
+/// fragment's beats in fragment order (ADR 21.12.26j §1).
+fn accepted(ir: &DialogueIr, fragment: &PlanFragment) -> Step {
+    let checkpoints = ir.checkpoints.iter().map(|c| c.id.clone()).collect();
+    Step::Planned { outcome: PlanOutcome::Accepted, checkpoints, reason: None, beats: fragment.beats.clone() }
 }
 
 /// The server's reason word, as the event spells it.
@@ -50,7 +53,7 @@ impl ProceduralRun {
                 return;
             }
         };
-        let planned = accepted(&ir);
+        let planned = accepted(&ir, &fragment);
         if !graph.rebase(Arc::new(ir), &here) {
             steps.push(log(LogLevel::Warn, format!("a planned frontier was refused: it has no checkpoint `{here}` to stay on")));
             steps.push(kept(PlanKeptReason::Rejected));
@@ -72,7 +75,7 @@ impl ProceduralRun {
     pub(super) fn first(&mut self, asked: Asked, landed: Landed) -> Result<(DialogueIr, Vec<Step>), EmbedError> {
         let (fragment, ir, steps) = match self.check(&asked, landed, None) {
             Ok((fragment, ir)) => {
-                let planned = accepted(&ir);
+                let planned = accepted(&ir, &fragment);
                 (fragment, ir, vec![planned])
             }
             Err((reason, line)) => {

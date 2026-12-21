@@ -108,6 +108,45 @@ namespace Lingara.Embed
         public int PlanSeq { get; init; }
     }
 
+    /// <summary>
+    /// One beat of a procedural plan, the IR's <c>Beat</c> (ADR 21.12.26k): what
+    /// <see cref="Events.EmbedEvent.DialoguePlanned.Beats"/> and <see cref="Events.EmbedEvent.CheckpointReached.Beat"/> carry.
+    /// </summary>
+    public sealed class PlannedBeat
+    {
+        public string Id { get; init; } = string.Empty;
+
+        public AtomKind Atom { get; init; }
+
+        /// <summary>0 is the anchor.</summary>
+        public int Depth { get; init; }
+
+        public bool Sketch { get; init; }
+
+        public string? Topic { get; init; }
+
+        /// <summary>Practise only.</summary>
+        public string? Goal { get; init; }
+
+        /// <summary>Close only.</summary>
+        public string? Ending { get; init; }
+
+        /// <summary>The planner's only free text.</summary>
+        public string? Angle { get; init; }
+
+        public IReadOnlyList<PlannedExit> Exits { get; init; } = Array.Empty<PlannedExit>();
+    }
+
+    /// <summary>A way out of a beat, one level deeper.</summary>
+    public sealed class PlannedExit
+    {
+        /// <summary>A beat of the same fragment.</summary>
+        public string To { get; init; } = string.Empty;
+
+        /// <summary>Null: the done exit. A topic id: a player-led branch on that topic.</summary>
+        public string? Detour { get; init; }
+    }
+
     /// <summary>A procedural run's counters and trace (ADR 3.11.26j D9), saved beside its frontier.</summary>
     public sealed class ProceduralProgress
     {

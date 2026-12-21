@@ -25,7 +25,7 @@ Three terminals, from the repository root.
 2. **The demo,** in the editor (press F5 to run it):
 
    ```sh
-   make godot-demo GODOT=/path/to/Godot
+   GODOT=/path/to/Godot make godot-demo
    ```
 
    It asks `http://127.0.0.1:8787/token` for tokens (`token_client.gd`, the

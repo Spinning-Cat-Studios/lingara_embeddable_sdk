@@ -37,6 +37,68 @@
       ],
       "type": "string"
     },
+    "Beat": {
+      "additionalProperties": false,
+      "description": "One beat: an atom instance.",
+      "properties": {
+        "angle": {
+          "description": "The planner's only free text.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "atom": {
+          "$ref": "#/$defs/AtomKind"
+        },
+        "depth": {
+          "description": "0 is the anchor.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "ending": {
+          "description": "Close only.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "exits": {
+          "items": {
+            "$ref": "#/$defs/Exit"
+          },
+          "type": "array"
+        },
+        "goal": {
+          "description": "Practise only.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "`^[a-z][a-z0-9_]{0,23}$`.",
+          "type": "string"
+        },
+        "sketch": {
+          "type": "boolean"
+        },
+        "topic": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "atom",
+        "depth"
+      ],
+      "type": "object"
+    },
     "CloseReason": {
       "enum": [
         "requested",
@@ -1098,7 +1160,18 @@
           "type": "object"
         },
         {
+          "description": "`beat` is the beat a procedural or adaptive run is on at this checkpoint; absent on a static graph (ADR 21.12.26j §2).",
           "properties": {
+            "beat": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Beat"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "checkpoint": {
               "type": "string"
             },
@@ -1172,8 +1245,14 @@
           "type": "object"
         },
         {
-          "description": "A procedural run's plan landed (ADR 3.11.26j D9): `checkpoints` are the new expansion's when `accepted`, empty when `kept`.",
+          "description": "A procedural run's plan landed (ADR 3.11.26j D9): `checkpoints` are the new expansion's when `accepted`, empty when `kept`; `beats` are the accepted fragment's (ADR 21.12.26j §1).",
           "properties": {
+            "beats": {
+              "items": {
+                "$ref": "#/$defs/Beat"
+              },
+              "type": "array"
+            },
             "checkpoints": {
               "items": {
                 "type": "string"
@@ -1464,6 +1543,27 @@
         "internal"
       ],
       "type": "string"
+    },
+    "Exit": {
+      "additionalProperties": false,
+      "description": "A way out of a beat, one level deeper.",
+      "properties": {
+        "detour": {
+          "description": "Absent: the done exit. A topic id: a player-led branch on that topic.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "to": {
+          "description": "A beat of this fragment.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "to"
+      ],
+      "type": "object"
     },
     "FactValue": {
       "anyOf": [

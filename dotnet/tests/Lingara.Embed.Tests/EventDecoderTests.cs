@@ -228,6 +228,31 @@ namespace Lingara.Embed.Tests
             Assert.Equal(("sold", "p1_1_end", 1), (last.Ending, last.LeftByEdge, last.PlanSeq));
         }
 
+        // 21.12.26k AC7: an accepted plan's beats and a procedural reach's beat, every member
+        // read; an event without them decodes as an empty list and null.
+        [Fact]
+        public void Procedural_events_decode_with_their_beats()
+        {
+            using var vector = JsonDocument.Parse(File.ReadAllText(Support.Vector("json-shape.json")));
+            var structs = vector.RootElement.GetProperty("structs");
+            var planned = Assert.IsType<EmbedEvent.DialoguePlanned>(Decode(structs.GetProperty("DialoguePlanned")[1]));
+            Assert.Equal(3, planned.Beats.Count);
+            var (first, middle, last) = (planned.Beats[0], planned.Beats[1], planned.Beats[2]);
+            Assert.Equal(("p1_1", AtomKind.Elicit, 0, false, "tea", "ask which tea they like"), (first.Id, first.Atom, first.Depth, first.Sketch, first.Topic, first.Angle));
+            Assert.Equal(2, first.Exits.Count);
+            Assert.Equal(("p2_1", (string?)null, "p2_2", "river"), (first.Exits[0].To, first.Exits[0].Detour, first.Exits[1].To, first.Exits[1].Detour));
+            Assert.Equal((AtomKind.Reveal, 1, "river", (string?)null), (middle.Atom, middle.Depth, middle.Topic, middle.Goal));
+            Assert.Equal((AtomKind.Close, 2, true, "sold", 0), (last.Atom, last.Depth, last.Sketch, last.Ending, last.Exits.Count));
+
+            var reached = Assert.IsType<EmbedEvent.CheckpointReached>(Decode(structs.GetProperty("CheckpointReached")[0]));
+            Assert.Equal(("p1_1", AtomKind.Elicit, "tea", 1), (reached.Beat!.Id, reached.Beat.Atom, reached.Beat.Topic, reached.Beat.Exits.Count));
+
+            var kept = Assert.IsType<EmbedEvent.DialoguePlanned>(Decode(structs.GetProperty("DialoguePlanned")[0]));
+            Assert.Empty(kept.Beats);
+            const string plain = "{\"type\":\"checkpoint_reached\",\"dialogue\":4,\"checkpoint\":\"intro\",\"edge\":null,\"via\":\"start\"}";
+            Assert.Null(Assert.IsType<EmbedEvent.CheckpointReached>(EventDecoder.Decode(Encoding.UTF8.GetBytes(plain), keepRaw: false)).Beat);
+        }
+
         // 18.12.26d AC29: the shift event with an empty agenda, and an adaptive run's
         // progress text decoded and encoded back as it came, so a restore keeps it.
         [Fact]

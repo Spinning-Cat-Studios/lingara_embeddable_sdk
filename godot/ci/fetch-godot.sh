@@ -13,7 +13,7 @@ version=${2:?a version}
 cache=${3:?the cache directory}
 
 if [ "$(uname -s)" != "Linux" ] || [ "$(uname -m)" != "x86_64" ]; then
-  echo "✗ godot-fetch fetches the Linux x86_64 binary CI runs; on this host pass GODOT=<your Godot $version binary>" >&2
+  echo "✗ godot-fetch fetches the Linux x86_64 binary CI runs; on this host set GODOT=<your Godot $version binary> in the environment (GODOT=… make …)" >&2
   exit 1
 fi
 

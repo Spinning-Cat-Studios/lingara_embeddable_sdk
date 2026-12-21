@@ -18,6 +18,7 @@ pub(crate) use runner::GraphState;
 pub(crate) use stored::{DialogueCache, Pending};
 
 use lingara_dialogue_ir::knowledge::KnowledgeScope;
+use lingara_dialogue_ir::procedural::Beat;
 use lingara_dialogue_ir::{AdaptiveDialogue, Document, Warning, load_adaptive};
 use serde::Deserialize;
 
@@ -31,11 +32,12 @@ pub(crate) const TARGET: &str = "lingara_embed::dialogue";
 /// What one move of the story tells the game, in order.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Step {
-    Reached { checkpoint: String, edge: Option<String>, via: CrossedVia },
+    /// `beat` is a procedural run's current beat (ADR 21.12.26j §2); `None` on a static graph.
+    Reached { checkpoint: String, edge: Option<String>, via: CrossedVia, beat: Option<Beat> },
     /// `checkpoint` is the one the story left; a procedural run adds its trace.
     Ended { outcome: String, checkpoint: String, edge: Option<String>, trace: Option<Vec<TracedBeat>> },
     /// A procedural run's plan landed (ADR 3.11.26j D9).
-    Planned { outcome: PlanOutcome, checkpoints: Vec<String>, reason: Option<PlanKeptReason> },
+    Planned { outcome: PlanOutcome, checkpoints: Vec<String>, reason: Option<PlanKeptReason>, beats: Vec<Beat> },
     /// What the load read of the dialogue's `knowledge` file (ADR 18.12.26h §6): first among a load's steps.
     Knowledge { database: String, outcome: KnowledgeOutcome, skipped: u32, detail: Option<String> },
     /// An adaptive run's agenda moved past its threshold (ADR 18.12.26d D7).
@@ -52,9 +54,9 @@ pub(crate) fn log(level: LogLevel, message: String) -> Step {
 pub(crate) fn emit(shared: &Shared, dialogue: DialogueId, steps: Vec<Step>) {
     for step in steps {
         match step {
-            Step::Reached { checkpoint, edge, via } => shared.outbox.push_later(EmbedEvent::CheckpointReached { dialogue, checkpoint, edge, via }),
+            Step::Reached { checkpoint, edge, via, beat } => shared.outbox.push_later(EmbedEvent::CheckpointReached { dialogue, checkpoint, edge, via, beat }),
             Step::Ended { outcome, checkpoint, edge, trace } => shared.outbox.push_later(EmbedEvent::DialogueEnded { dialogue, outcome, checkpoint, edge, trace }),
-            Step::Planned { outcome, checkpoints, reason } => shared.outbox.push_later(EmbedEvent::DialoguePlanned { dialogue, outcome, checkpoints, reason }),
+            Step::Planned { outcome, checkpoints, reason, beats } => shared.outbox.push_later(EmbedEvent::DialoguePlanned { dialogue, outcome, checkpoints, reason, beats }),
             Step::Knowledge { database, outcome, skipped, detail } => {
                 shared.outbox.push_later(EmbedEvent::DialogueKnowledge { dialogue, database, outcome, skipped, detail })
             }

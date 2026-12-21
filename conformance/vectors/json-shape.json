@@ -112,7 +112,16 @@
           { "id": "p1_1", "atom": "close", "ending": "sold", "left_by_edge": "p1_1_end", "via": "judge", "entered_turn": 1, "left_turn": 2, "plan_seq": 1 }] }
     ],
     "DialoguePlanned": [
-      { "type": "dialogue_planned", "dialogue": 4, "outcome": "accepted", "checkpoints": ["p1_1", "p2_1", "p2_2"] }
+      { "type": "dialogue_planned", "dialogue": 4, "outcome": "accepted", "checkpoints": ["p1_1", "p2_1", "p2_2"] },
+      { "type": "dialogue_planned", "dialogue": 4, "outcome": "accepted", "checkpoints": ["p1_1", "p2_1", "p2_2"], "beats": [
+        { "id": "p1_1", "atom": "elicit", "depth": 0, "topic": "tea", "angle": "ask which tea they like", "exits": [{ "to": "p2_1" }, { "to": "p2_2", "detour": "river" }] },
+        { "id": "p2_1", "atom": "reveal", "depth": 1, "topic": "river", "exits": [{ "to": "p2_2" }] },
+        { "id": "p2_2", "atom": "close", "depth": 2, "sketch": true, "ending": "sold" }
+      ] }
+    ],
+    "CheckpointReached": [
+      { "type": "checkpoint_reached", "dialogue": 4, "checkpoint": "p1_1", "edge": "p1_0_x0", "via": "judge",
+        "beat": { "id": "p1_1", "atom": "elicit", "depth": 0, "topic": "tea", "angle": "ask which tea they like", "exits": [{ "to": "p2_1" }] } }
     ],
     "DialogueShifted": [
       { "type": "dialogue_shifted", "dialogue": 4, "agenda": [], "plan": "carried" }

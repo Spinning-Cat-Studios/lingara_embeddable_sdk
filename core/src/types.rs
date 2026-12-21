@@ -102,12 +102,13 @@ data! {
         WorldSent { request: RequestId, event_id: String, reaction: Option<Reaction> },
         Practice { session: SessionId, snapshot: PracticeSnapshot },
         NpcTurn { dialogue: DialogueId, request: RequestId, update: NpcTurnUpdate },
-        CheckpointReached { dialogue: DialogueId, checkpoint: String, edge: Option<String>, via: CrossedVia },
+        /// `beat` is the beat a procedural or adaptive run is on at this checkpoint; absent on a static graph (ADR 21.12.26j §2).
+        CheckpointReached { dialogue: DialogueId, checkpoint: String, edge: Option<String>, via: CrossedVia, #[serde(default, skip_serializing_if = "Option::is_none")] beat: Option<lingara_dialogue_ir::procedural::Beat> },
         /// The story ended: `outcome` is the ending's id, or `abandoned` (ADR 3.11.26g §11.3).
         /// A procedural run also carries its `trace`, the whole path it took (ADR 3.11.26j D13).
         DialogueEnded { dialogue: DialogueId, outcome: String, checkpoint: String, edge: Option<String>, #[serde(default, skip_serializing_if = "Option::is_none")] trace: Option<Vec<TracedBeat>> },
-        /// A procedural run's plan landed (ADR 3.11.26j D9): `checkpoints` are the new expansion's when `accepted`, empty when `kept`.
-        DialoguePlanned { dialogue: DialogueId, outcome: PlanOutcome, checkpoints: Vec<String>, #[serde(default, skip_serializing_if = "Option::is_none")] reason: Option<PlanKeptReason> },
+        /// A procedural run's plan landed (ADR 3.11.26j D9): `checkpoints` are the new expansion's when `accepted`, empty when `kept`; `beats` are the accepted fragment's (ADR 21.12.26j §1).
+        DialoguePlanned { dialogue: DialogueId, outcome: PlanOutcome, checkpoints: Vec<String>, #[serde(default, skip_serializing_if = "Option::is_none")] reason: Option<PlanKeptReason>, #[serde(default, skip_serializing_if = "Vec::is_empty")] beats: Vec<lingara_dialogue_ir::procedural::Beat> },
         /// An adaptive run's agenda moved past its threshold on a finished turn (ADR 18.12.26d D7):
         /// the drive ids it wants now, best first, and how the shift was served. After any `DialoguePlanned` of the same turn.
         DialogueShifted { dialogue: DialogueId, agenda: Vec<String>, plan: ShiftPlan },

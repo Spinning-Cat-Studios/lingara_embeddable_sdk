@@ -10,8 +10,11 @@
 # GODOT_VERSION (the floor, D1), downloaded and checked against its SHA-256
 # in godot/ci/godot-versions.toml by `godot-fetch`. The fetch happens the
 # first time a recipe expands $(GODOT), never when this file is read, so
-# `make help` downloads nothing. Any other host passes its own:
-# `make test-godot GODOT=/Applications/Godot.app/Contents/MacOS/Godot`.
+# `make help` downloads nothing. Any other host sets its own in the
+# environment: `GODOT=/Applications/Godot.app/Contents/MacOS/Godot make test-godot`.
+# Make takes `GODOT=` as a command-line argument too, but a guardrail that vets
+# a make run's command-line overrides refuses one that makes a binary outside
+# the checkout a command; set in the environment, the same binary runs.
 #
 # Every `--script` run goes through godot/ci/run-script.sh (ADR 30.10.26b),
 # which passes a run only on exit 0 and the script's LINGARA_GODOT_SCRIPT_OK
