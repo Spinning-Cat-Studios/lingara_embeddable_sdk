@@ -27,5 +27,5 @@ Gem::Specification.new do |spec|
   spec.files = Dir[File.join(__dir__, "{lib/**/*.rb,sig/**/*.rbs}")].map { |path| path.delete_prefix("#{__dir__}/") } +
     %w[README.md LICENSE]
 
-  spec.add_dependency "lingara", ">= 0.3.0.pre.alpha.3", "< 0.4"
+  spec.add_dependency "lingara", ">= 0.3.0.pre.alpha.5", "< 0.4"
 end

@@ -176,7 +176,9 @@ Every binding over the core replays every case through its own surface.
   `asked`; a crossing at the same turn asks `crossed` instead and says
   `carried`; a shift while a plan is in flight asks nothing, is not queued,
   and says `in_flight`; a spent budget asks nothing and says `spent`; and a
-  dark planner (`404`) walks the seed and says `off`. The topic is scripted
+  dark planner (`404`) walks the seed and says `off`. A plan after a turn
+  whose topic was judged carries it as `player_topic`; after any other
+  finished turn the member is absent (ADR 22.12.26p). The topic is scripted
   as a turn frame, `{ event: topic, data: { id } }`. The restore rules are
   the core's unit tests, not cases: a case would write the model's text by
   hand.

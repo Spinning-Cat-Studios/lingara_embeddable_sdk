@@ -59,9 +59,10 @@ impl ProceduralRun {
     /// both once per beat; an adaptive run's `shift` ranks third, exempt from
     /// once per beat, and fires only when this settle point's step shifted
     /// with budget left (ADR 18.12.26d D4). A run with planning off, or
-    /// ended, asks nothing.
+    /// ended, asks nothing; nor does one on `goal_close`, which is no beat of
+    /// the frontier a plan would send (ADR 22.12.26n §3).
     pub(super) fn trigger(&self, graph: &GraphState) -> Option<&'static str> {
-        if graph.ended() || self.plans_off || !matches!(self.slot, Slot::Idle) {
+        if graph.ended() || self.plans_off || self.closing(graph).is_some() || !matches!(self.slot, Slot::Idle) {
             return None;
         }
         if !self.asked_here && self.exhausted(graph) {
@@ -85,7 +86,9 @@ impl ProceduralRun {
     /// the seed's expansion with the session's facts set, read for its facts
     /// alone (D1), and the body has no `current` or `frontier`. A `shift`
     /// leaves once per beat as it was, and an adaptive run's every body
-    /// carries the agenda, `[]` included (ADR 18.12.26d D4, D5).
+    /// carries the agenda, `[]` included (ADR 18.12.26d D4, D5). The last
+    /// finished turn's topic goes as `player_topic`, absent when it had none
+    /// (ADR 22.12.26p §2).
     pub(super) fn ask(&mut self, reason: &str, graph: &GraphState, window: &Window) -> Value {
         let prefix = format!("p{}", self.progress.next_prefix.max(1));
         self.progress.next_prefix = self.progress.next_prefix.max(1).saturating_add(1);
@@ -108,6 +111,9 @@ impl ProceduralRun {
         });
         if let Some(adapting) = self.adaptive.as_mut() {
             body["agenda"] = json!(adapting.carry(reason));
+        }
+        if let Some(topic) = &self.player_topic {
+            body["player_topic"] = json!(topic);
         }
         let beat = (reason != "start").then(|| beat_of(&graph.current().id).to_owned());
         if let Some(current) = &beat {

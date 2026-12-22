@@ -8,8 +8,9 @@
 use std::sync::Arc;
 
 use lingara_dialogue_ir::DialogueIr;
-use lingara_dialogue_ir::procedural::{GAME_WORDING, PlanFragment, expand, seed, within_spec};
+use lingara_dialogue_ir::procedural::{GAME_WORDING, PlanFragment, seed, within_spec};
 
+use super::goal_edge::{GOAL_CLOSE, expand_run};
 use super::plan::{Asked, Landed};
 use super::{ProceduralRun, beat_of};
 use crate::dialogue::graph::{GraphState, Step, log};
@@ -23,10 +24,11 @@ fn kept(reason: PlanKeptReason) -> Step {
     Step::Planned { outcome: PlanOutcome::Kept, checkpoints: Vec::new(), reason: Some(reason), beats: Vec::new() }
 }
 
-/// The accepted plan's event: the expansion's ids, and the checked
-/// fragment's beats in fragment order (ADR 21.12.26j §1).
+/// The accepted plan's event: the ids of the fragment's own expansion, so not
+/// the core's `goal_close` (ADR 22.12.26n §3), and the checked fragment's beats
+/// in fragment order (ADR 21.12.26j §1).
 fn accepted(ir: &DialogueIr, fragment: &PlanFragment) -> Step {
-    let checkpoints = ir.checkpoints.iter().map(|c| c.id.clone()).collect();
+    let checkpoints = ir.checkpoints.iter().map(|c| c.id.clone()).filter(|id| id != GOAL_CLOSE).collect();
     Step::Planned { outcome: PlanOutcome::Accepted, checkpoints, reason: None, beats: fragment.beats.clone() }
 }
 
@@ -82,7 +84,7 @@ impl ProceduralRun {
                 let fragment = seed(&self.doc, &self.npc, &asked.prefix);
                 // The seed passes `within_spec` with no frontier; its one
                 // refusal is the wording's, which `GAME_WORDING` passes.
-                let ir = expand(&self.doc, &self.npc, &fragment).map_err(|e| EmbedError::invalid(e.to_string()))?;
+                let ir = expand_run(&self.doc, &self.npc, &fragment).map_err(|e| EmbedError::invalid(e.to_string()))?;
                 (fragment, ir, line.into_iter().chain([kept(reason)]).collect())
             }
         };
@@ -117,8 +119,9 @@ impl ProceduralRun {
         let old = asked.beat.is_some().then_some(&self.frontier);
         within_spec(&self.doc, &self.npc, old, &open, &asked.prefix, &fragment, &GAME_WORDING).map_err(|e| rejected(format!("rule {}: {e}", e.rule.as_str())))?;
         // `within_spec` answers no graph, so the one the run walks is expanded
-        // again; W13 has shown it passes `validate`.
-        let ir = expand(&self.doc, &self.npc, &fragment).map_err(|e| rejected(format!("rule {}: {e}", e.rule.as_str())))?;
+        // again; W13 has shown it passes `validate`, and the goal edges added
+        // here stay inside its bounds (ADR 22.12.26n §1).
+        let ir = expand_run(&self.doc, &self.npc, &fragment).map_err(|e| rejected(format!("rule {}: {e}", e.rule.as_str())))?;
         Ok((fragment, ir))
     }
 

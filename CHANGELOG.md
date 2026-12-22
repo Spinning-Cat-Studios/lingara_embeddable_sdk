@@ -1,5 +1,22 @@
 # Changelog
 
+## v0.3.0-alpha.9 — 2026-12-22
+
+
+Generated from Lingara API 2026-12-saved-koi (development) at spec backend@ac9d5a5a9eacaffd38168ac53876b4a165f272f0.
+
+### Added
+
+### Changed
+
+- **Procedural and adaptive dialogues: a judged success goal can be met from any planned beat.** When `termination.success` names a goal with a `when` and no `predicate`, and the NPC allows detours (it is neither Low-following nor Railroad), every planned beat now offers that `when` to the judge first, not only a Practise beat aimed at it. Meeting it moves the run to a new checkpoint, `goal_close`, which ends on the success ending at the goodbye, at a stall or at `max_turns`. **This changes how existing games of that shape play:** a loosely worded goal ("the customer agrees to buy") can close the story early, and a player who backs out on `goal_close` still ends on success. Word the `when` as the finished act ("the customer has paid"), or use a `predicate`. A snapshot saved on `goal_close` does not load in an older core.
+- **Adaptive dialogues: a plan request names the topic the player last spoke about.** When the judge named a topic on the last finished turn, the next plan carries it as `player_topic`, so the planner can offer a detour onto it. Nothing changes in a kit's API, events or snapshots, and a procedural run's request is as it was.
+- **The kits now depend on the `lingara` library from `0.3.0-alpha.5`**, the first release that can send `player_topic`. The server kits move to it too.
+
+### Fixed
+
+### Removed
+
 ## v0.3.0-alpha.8 — 2026-12-22
 
 

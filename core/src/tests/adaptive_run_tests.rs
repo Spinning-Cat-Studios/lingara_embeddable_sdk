@@ -27,7 +27,7 @@ type Edit = Box<dyn Fn(&mut Value)>;
 const AGENDA: [&str; 3] = ["paid_up", "tea", "river"];
 const RIVER_FIRST: [&str; 3] = ["river", "paid_up", "tea"];
 
-fn reasons(run: &Scripted) -> Vec<String> {
+pub(super) fn reasons(run: &Scripted) -> Vec<String> {
     run.plans().iter().map(|b| b["reason"].as_str().unwrap_or_default().to_owned()).collect()
 }
 
@@ -114,7 +114,7 @@ fn the_model_steps_once_per_finished_turn() {
 
 /// A run over `fake_lingara`: plans answered in order (then `kept`), each
 /// turn the next SSE script, or `Err(status)` refused.
-fn wire(doc: &Value, plans: Vec<Reply>, turns: Vec<Result<Vec<String>, u16>>) -> (FakeLingara, Embed, DialogueId) {
+pub(super) fn wire(doc: &Value, plans: Vec<Reply>, turns: Vec<Result<Vec<String>, u16>>) -> (FakeLingara, Embed, DialogueId) {
     let plans = std::sync::Mutex::new(std::collections::VecDeque::from(plans));
     let turns = std::sync::Mutex::new(std::collections::VecDeque::from(turns));
     let fake = FakeLingara::start(move |seen, _| {
@@ -137,7 +137,7 @@ fn wire(doc: &Value, plans: Vec<Reply>, turns: Vec<Result<Vec<String>, u16>>) ->
 }
 
 /// Says a line and collects until the turn ends, then a little longer.
-fn say(embed: &Embed, d: DialogueId) -> Vec<EmbedEvent> {
+pub(super) fn say(embed: &Embed, d: DialogueId) -> Vec<EmbedEvent> {
     embed.dialogue_say(d, "你好").unwrap();
     let (_, before) = wait_for(embed, 5 * SECS, move |e| match e {
         EmbedEvent::NpcTurn { dialogue, update: NpcTurnUpdate::Finished { .. }, .. } => *dialogue == d,
@@ -152,7 +152,7 @@ fn wire_model(embed: &Embed, d: DialogueId) -> Value {
     serde_json::from_str(progress.adaptive.as_deref().unwrap()).unwrap()
 }
 
-fn topic(id: &str) -> String {
+pub(super) fn topic(id: &str) -> String {
     frame("topic", json!({ "id": id }))
 }
 

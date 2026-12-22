@@ -4,7 +4,8 @@ tier: ek
 # A turn's topic that moves the agenda past the threshold asks one `shift`
 # plan (ADR 18.12.26d D5, D6): `river` rises over `paid_up` and `tea`, all
 # three positions move, so the run asks from the beat it is on, with the
-# frontier and the new agenda, and says `asked`.
+# frontier and the new agenda, and says `asked`. The plan names the turn's
+# topic as `player_topic` (ADR 22.12.26p).
 serve:
   - route: { operation: planDialogue }
     expect_request:
@@ -21,7 +22,7 @@ serve:
         - { event: done, data: {} }
   - route: { operation: planDialogue }
     expect_request:
-      body: { reason: shift, current: p1_0, id_prefix: p2, frontier: { anchor: p1_0 }, agenda: [river, paid_up, tea] }
+      body: { reason: shift, current: p1_0, id_prefix: p2, frontier: { anchor: p1_0 }, agenda: [river, paid_up, tea], player_topic: river }
     respond:
       json: { status: kept, reason: unavailable }
 host:

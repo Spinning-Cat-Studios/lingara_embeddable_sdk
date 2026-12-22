@@ -21,7 +21,7 @@ kotlin {
 }
 
 dependencies {
-    api("com.getlingara:lingara-kotlin:0.3.0-alpha.3")
+    api("com.getlingara:lingara-kotlin:0.3.0-alpha.5")
 }
 
 // The kit's version as a resource, from VERSION (D1: no kit writes its

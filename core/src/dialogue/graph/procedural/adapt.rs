@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::adapt_check::checked;
+use super::goal_edge::GOAL_CLOSE;
 use super::{ProceduralRun, Slot};
 use crate::dialogue::graph::{GraphState, Step};
 use crate::error::EmbedError;
@@ -142,17 +143,20 @@ impl Adapting {
 
 impl ProceduralRun {
     /// (3a): on a finished turn of an adaptive run, the goals now met (by
-    /// predicate, or by a crossed Practise done edge through `goal_crossed`
-    /// over the frontier the crossing was made under) and the judge's topic
-    /// step the model. Before (4), which may replace the frontier.
+    /// predicate, by a crossed Practise done edge through `goal_crossed` over
+    /// the frontier the crossing was made under, or by the reach of
+    /// `goal_close`, which no fragment holds) and the judge's topic step the
+    /// model. Before (4), which may replace the frontier.
     pub(super) fn step_model(&mut self, graph: &GraphState, steps: &[Step], topic: Option<&str>) {
         if self.adaptive.is_none() {
             return;
         }
         let mut reached: Vec<String> = self.doc.procedural.goals.iter().filter(|g| self.goal_holds(graph, &g.id)).map(|g| g.id.clone()).collect();
         for step in steps {
-            if let Step::Reached { edge: Some(edge), .. } = step {
+            if let Step::Reached { checkpoint, edge: Some(edge), .. } = step {
                 reached.extend(goal_crossed(&self.frontier, edge).map(str::to_owned));
+                let success = self.doc.procedural.termination.success.as_ref().filter(|_| checkpoint == GOAL_CLOSE);
+                reached.extend(success.map(|s| s.goal.clone()));
             }
         }
         if let Some(adapting) = self.adaptive.as_mut() {
@@ -160,10 +164,12 @@ impl ProceduralRun {
         }
     }
 
-    /// How a shift set by this settle point would be served, judged before (5).
-    pub(super) fn judge_shift(&self) -> Option<Judged> {
+    /// How a shift set by this settle point would be served, judged before (5):
+    /// `off` on `goal_close`, where no plan is asked (ADR 22.12.26n §3).
+    pub(super) fn judge_shift(&self, graph: &GraphState) -> Option<Judged> {
         let adapting = self.adaptive.as_ref().filter(|a| a.shifted)?;
-        Some(Judged { off: self.plans_off, in_flight: !matches!(self.slot, Slot::Idle), spent: adapting.shifts >= adapting.budget() })
+        let off = self.plans_off || self.closing(graph).is_some();
+        Some(Judged { off, in_flight: !matches!(self.slot, Slot::Idle), spent: adapting.shifts >= adapting.budget() })
     }
 
     /// (6): `DialogueShifted` after (5), unless the run ended here; then the

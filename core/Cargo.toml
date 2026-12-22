@@ -1,7 +1,7 @@
 [package]
 name = "lingara-embed"
 # The trio's one VERSION (roadmap D10); the release tooling writes both.
-version = "0.3.0-alpha.8"
+version = "0.3.0-alpha.9"
 edition = "2024"
 # The `lingara` library's floor, which a dependent cannot go below.
 rust-version = "1.87"
@@ -34,7 +34,7 @@ knowledge = ["dep:rusqlite"]
 [dependencies]
 # The dialogue.v1 IR and its predicate language (ADR 28.10.26f D11), packaged
 # with this crate and pinned exactly, as bevy pins this one.
-lingara-dialogue-ir = { path = "../dialogue-ir", version = "=0.3.0-alpha.8" }
+lingara-dialogue-ir = { path = "../dialogue-ir", version = "=0.3.0-alpha.9" }
 log = "0.4"
 # C0's exact version (ADR 18.12.26a §9: the newest whose MSRV is at most
 # 1.87), so the workspace lockfile carries one SQLite. `bundled`: one SQLite
@@ -51,10 +51,10 @@ tokio = { version = "1", features = ["rt", "sync", "time", "macros"] }
 # here, wasm32 meets that refusal and nothing else.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 getrandom = "0.4"
-# LIBRARY_FLOOR: the first release carrying A1's adaptive wire — `shift`,
-# `agenda`, `checkpoint.topics` and the turn's `topic` event (ADR 18.12.26d,
-# Backend 18.12.26c). tools/library-floor/check.sh holds the two equal.
-lingara = { version = "0.3.0-alpha.3", default-features = false }
+# LIBRARY_FLOOR: the first release whose `DialoguePlanRequest` has
+# `player_topic` (ADR 22.12.26p, Backend 22.12.26o), which an older one refuses
+# as an unknown field. tools/library-floor/check.sh holds the two equal.
+lingara = { version = "0.3.0-alpha.5", default-features = false }
 # The Http token source only, at the library's major.
 reqwest = { version = "0.12", default-features = false, features = ["json"] }
 

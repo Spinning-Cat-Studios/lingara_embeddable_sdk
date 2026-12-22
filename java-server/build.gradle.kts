@@ -17,7 +17,7 @@ plugins {
 description = "The official Java server kit for embedding Lingara: mint, route, delete, snippet."
 
 dependencies {
-    api("com.getlingara:lingara-java:0.3.0-alpha.3")
+    api("com.getlingara:lingara-java:0.3.0-alpha.5")
 }
 
 // The kit's version as a resource, from VERSION (D1: no kit writes its

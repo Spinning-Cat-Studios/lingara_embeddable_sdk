@@ -3,7 +3,8 @@ behaviours: [EK15]
 tier: ek
 # A crossing at the same settle point outranks the shift (ADR 18.12.26d D6):
 # the run asks `crossed`, which carries the moved agenda, spends no shift
-# budget, and says `carried`.
+# budget, and says `carried`. The plan names the turn's topic as
+# `player_topic` (ADR 22.12.26p).
 serve:
   - route: { operation: planDialogue }
     expect_request:
@@ -21,7 +22,7 @@ serve:
         - { event: done, data: {} }
   - route: { operation: planDialogue }
     expect_request:
-      body: { reason: crossed, current: p1_1, id_prefix: p2, agenda: [river, paid_up, tea] }
+      body: { reason: crossed, current: p1_1, id_prefix: p2, agenda: [river, paid_up, tea], player_topic: river }
     respond:
       json: { status: kept, reason: unavailable }
 host:

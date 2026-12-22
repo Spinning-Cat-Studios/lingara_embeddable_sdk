@@ -308,7 +308,21 @@ calls.
   wins). At most once per beat, one call at a time: a trigger while one is in
   flight is dropped, and an answer that lands after the run moved is `kept`
   `stale` and followed by one plan from where it is. A plan never moves a
-  streaming turn: an answer that lands mid-turn is applied after `done`.
+  streaming turn: an answer that lands mid-turn is applied after `done`. On
+  `goal_close` (below) the core plans nothing.
+- **The goal met from anywhere.** A success goal with a `predicate` ends the
+  run from any beat once it holds. One with only a `when` is judged: when the
+  NPC allows detours (its `disposition` is neither Low-following nor Railroad;
+  an NPC with none allows them), every planned beat offers the goal's `when`
+  first, as the edge `‹checkpoint›_goal`. A sketch and a Close already on the
+  success ending do not. Meeting it moves the run to **`goal_close`**, a Close
+  the core adds, where the player can still settle the deal; the run then ends
+  on the success ending at the goodbye, at a stall or at `max_turns`. Nothing
+  but closing the dialogue leads elsewhere, so a player who backs out there
+  still ends on success: a game that grants something on that ending should
+  word the `when` as the finished act ("the customer has paid for a book"), or
+  use a `predicate`. A spec whose own ending is named `goal_close` gets no goal
+  edges (ADR 22.12.26n).
 - **What it costs.** Each plan is one metered `embed:play` unit whatever the
   answer. A run makes at most **`1 + beats`** plan calls, plus one per
   restore, and `beats` never passes `termination.max_beats`, so a procedural
@@ -328,13 +342,17 @@ calls.
   fragment's beats in order, anchor first: each one's atom, topic, goal,
   ending, angle and exits (`dialogue_ir::procedural::Beat`). Every procedural
   or adaptive `CheckpointReached`, the start reach included, carries `beat`,
-  the beat that checkpoint belongs to (`p1_2_again` is `p1_2`'s). A kept plan
+  the beat that checkpoint belongs to (`p1_2_again` is `p1_2`'s). `goal_close`
+  is in no plan's `checkpoints` or `beats`; its reach carries a Close beat of
+  that id on the success ending. A kept plan
   carries no `beats` and a static graph's reach no `beat`, so their JSON is
   unchanged. A game can show the plan and the current beat with no state of
   its own (ADR 21.12.26j).
 - **Termination.** The core ends the run: an ending edge; the success goal's
   predicate; `max_beats` and `max_turns` (on `on_limit`, default
   `abandoned`); and `stall.turns` turns with no crossing or accepted replan.
+  On `goal_close`, `max_beats` does not apply, and `max_turns` and the stall
+  end the run on the success ending.
 - **The trace.** `DialogueEnded.trace` (and, mid-run,
   `dialogue_snapshot().procedural.progress.trace`) is the whole path the
   player took: one entry per beat, with its beat, topic, goal and ending ids,
@@ -361,13 +379,18 @@ run and keeps the NPC's model beside the frontier (ADR 18.12.26d).
 - **The agenda.** Every plan body carries `agenda`, the unsettled drive ids
   most pressing first, `[]` once every drive is settled.
 - **The model steps once per finished turn**: a goal newly met (by its
-  predicate, or by its Practise beat's done edge) settles its drive, and the
-  turn's `topic` (the judge's, held until `done`) raises that drive while the
+  predicate, by its Practise beat's done edge, or by the crossing onto
+  `goal_close`) settles its drive, and the turn's `topic` (the judge's, held until `done`) raises that drive while the
   others relax toward their weights. A failed or cancelled turn steps nothing.
 - **Topics on the turn.** A turn that offers edges carries
   `checkpoint.topics`, the open topics as `{id, about}`, for the judge to name
   one; a turn that offers none carries no topics. A `topic` the turn did not
   send is ignored, with a `warn` log.
+- **The topic on the plan.** A plan body carries `player_topic`, the topic the
+  judge named on the last finished turn, so the planner can put a detour onto
+  it. It is absent when that turn named none, on the `start` plan, and until
+  the first finished turn after a restore: it is not in the snapshot. A failed
+  or cancelled turn leaves it as it was (ADR 22.12.26p).
 - **The `shift` plan.** When a step moves the agenda by `threshold` positions
   or more, the run asks one `shift` plan from the beat it is on, with the
   frontier, while idle and under `budget` (default `max(1, max_beats / 4)`).
@@ -379,7 +402,8 @@ run and keeps the NPC's model beside the frontier (ADR 18.12.26d).
   `404`) turns planning off as for a procedural run; the model still steps.
 - **`DialogueShifted { agenda, plan }`** fires once per settle point that
   moved the agenda, after any `DialoguePlanned` of that point. `plan` is the
-  first that holds of `off` (planning is off), `in_flight`, `carried` (an
+  first that holds of `off` (planning is off, or the run is on `goal_close`,
+  where nothing is planned), `in_flight`, `carried` (an
   `exhausted` or `crossed` plan carries it), `spent` (a budget of 0 always says
   so) and `asked`. No score or fact value is in it, or in any body.
 - **Saving and restoring.** An adaptive run's `progress.adaptive` holds the

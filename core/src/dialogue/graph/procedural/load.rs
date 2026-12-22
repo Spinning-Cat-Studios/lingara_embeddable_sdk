@@ -9,10 +9,11 @@ use std::sync::Arc;
 
 use lingara_dialogue_ir::AdaptiveDialogue;
 use lingara_dialogue_ir::knowledge::CheckedKnowledge;
-use lingara_dialogue_ir::procedural::{GAME_WORDING, PlanFragment, ProceduralDialogue, expand, seed, within_spec_restored};
+use lingara_dialogue_ir::procedural::{Beat, GAME_WORDING, PlanFragment, ProceduralDialogue, seed, within_spec_restored};
 use serde_json::Value;
 
 use super::adapt::Adapting;
+use super::goal_edge::{beat_at, expand_run};
 use super::plan::Landed;
 use super::{ProceduralRun, Slot, beat_of};
 use crate::dialogue::Dialogue;
@@ -83,7 +84,7 @@ struct Read {
 fn fresh(doc: Arc<ProceduralDialogue>, npc: String, session: GraphSession, held: &[(String, FactValue)], read: Read) -> Result<Opened, EmbedError> {
     let Read { knowledge, adaptive } = read;
     let seeded = seed(&doc, &npc, "p1");
-    let ir = expand(&doc, &npc, &seeded).map_err(invalid)?;
+    let ir = expand_run(&doc, &npc, &seeded).map_err(invalid)?;
     let (state, config) = open_run(Arc::new(ir), session.clone(), held, knowledge.clone())?;
     let window = Window::from_supplied(session.window.clone());
     let progress = ProceduralProgress { next_prefix: 1, ..ProceduralProgress::default() };
@@ -110,12 +111,13 @@ fn restore(doc: Arc<ProceduralDialogue>, npc: String, session: GraphSession, hel
     let frontier: PlanFragment = serde_json::from_str(&text).map_err(|e| invalid(format!("the saved frontier does not read as a fragment: {e}")))?;
     within_spec_restored(&doc, &npc, &frontier, &GAME_WORDING).map_err(|e| invalid(format!("the saved frontier is refused: {e}")))?;
     let Some(checkpoint) = session.checkpoint.clone() else { return Err(invalid("a saved `frontier` restores only with its `checkpoint`")) };
-    let ir = expand(&doc, &npc, &frontier).map_err(invalid)?;
+    let ir = expand_run(&doc, &npc, &frontier).map_err(invalid)?;
     if !ir.checkpoints.iter().any(|c| c.id == checkpoint) {
         return Err(invalid(format!("the saved frontier's expansion has no checkpoint `{checkpoint}`")));
     }
     let current = beat_of(&checkpoint).to_owned();
-    let (mut progress, adapting) = resumed(doc.procedural.termination.max_beats, &frontier, &current, progress, adaptive)?;
+    let beat = beat_at(&doc, &npc, &frontier, &checkpoint);
+    let (mut progress, adapting) = resumed(doc.procedural.termination.max_beats, &current, beat.as_ref(), progress, adaptive)?;
     progress.next_prefix = progress.next_prefix.max(past_prefixes(&frontier)).max(1);
     let (mut state, config) = open_run(Arc::new(ir), session, held, knowledge.clone())?;
     let mut run = ProceduralRun::new(doc, npc, frontier, progress, adapting);
@@ -134,8 +136,8 @@ fn restore(doc: Arc<ProceduralDialogue>, npc: String, session: GraphSession, hel
 /// procedural document is refused too.
 fn resumed(
     max_beats: u16,
-    frontier: &PlanFragment,
     current: &str,
+    beat: Option<&Beat>,
     saved: Option<ProceduralProgress>,
     adaptive: Option<Arc<AdaptiveDialogue>>,
 ) -> Result<(ProceduralProgress, Option<Adapting>), EmbedError> {
@@ -143,7 +145,7 @@ fn resumed(
         if adaptive.is_some() {
             return Err(invalid("an adaptive run restores only with its `progress`, which carries its model and spent budget"));
         }
-        return Ok((first_progress(frontier, current), None));
+        return Ok((first_progress(current, beat), None));
     };
     let adapting = match (saved.adaptive.take(), adaptive) {
         (Some(text), Some(doc)) => Some(Adapting::restored(doc, &text)?),
@@ -156,8 +158,7 @@ fn resumed(
 
 /// A frontier restored with no `progress`: zero counters, and a one-entry
 /// trace on the current beat (D13).
-fn first_progress(frontier: &PlanFragment, current: &str) -> ProceduralProgress {
-    let beat = frontier.beat(current);
+fn first_progress(current: &str, beat: Option<&Beat>) -> ProceduralProgress {
     let entry = TracedBeat {
         id: current.to_owned(),
         atom: beat.map(|b| b.atom),

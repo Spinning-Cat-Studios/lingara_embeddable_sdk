@@ -3,9 +3,10 @@
 //! walks its expansion; what is new is only who writes the next few
 //! checkpoints, and when. `plan` decides when to ask and runs the one call in
 //! flight, `frontier` checks and applies an answer, `termination` ends the run
-//! on its spec's rules, and `load` opens or restores one. Pure except for the
-//! plan task, which follows `turn.rs`'s shape: one task, its answer applied
-//! under the dialogue's lock.
+//! on its spec's rules, `goal_edge` offers its success goal on every planned
+//! beat, and `load` opens or restores one. Pure except for the plan task, which
+//! follows `turn.rs`'s shape: one task, its answer applied under the dialogue's
+//! lock.
 //!
 //! The runner itself stays in `Dialogue::graph`, as for a static graph, so a
 //! turn, a fact and a snapshot read it unchanged; this holds the rest of the
@@ -14,6 +15,7 @@
 mod adapt;
 mod adapt_check;
 mod frontier;
+pub(crate) mod goal_edge;
 pub(crate) mod load;
 pub(crate) mod plan;
 mod termination;
@@ -72,6 +74,9 @@ pub(crate) struct ProceduralRun {
     /// An adaptive run's model and spent budget (ADR 18.12.26d D1): `Some`
     /// exactly when the document is adaptive.
     adaptive: Option<Adapting>,
+    /// The topic the judge named on the last finished turn, never an older
+    /// one: the next plan's `player_topic` (ADR 22.12.26p §1). Not saved.
+    player_topic: Option<String>,
 }
 
 /// A finished turn, as its settle point reads it: the topic the judge named,
@@ -92,7 +97,7 @@ impl ProceduralRun {
         // An adaptive run's body carries the whole adaptive text, drives included (D1).
         let document = adaptive.as_ref().map_or_else(|| canonical(&doc), Adapting::document);
         let slot = Slot::Idle;
-        Self { doc, document, npc, frontier, progress, asked_here: false, crossed: false, plans_off: false, slot, knowledge: None, adaptive }
+        Self { doc, document, npc, frontier, progress, asked_here: false, crossed: false, plans_off: false, slot, knowledge: None, adaptive, player_topic: None }
     }
 
     /// The frontier and progress a game saves; an adaptive run adds its model,
@@ -123,19 +128,20 @@ impl ProceduralRun {
         if finished && !moved.crossed {
             self.progress.since_crossing = self.progress.since_crossing.saturating_add(1);
         }
-        let ending = self.after_crossing(graph, &moved).or_else(|| if finished { self.after_turn() } else { None });
+        let ending = self.after_crossing(graph, &moved).or_else(|| if finished { self.after_turn(graph) } else { None });
         if self.end(graph, ending, steps) {
             return None;
         }
         if let Some(turn) = &turn {
             self.step_model(graph, steps, turn.topic);
+            self.player_topic = turn.topic.map(str::to_owned);
         }
         // Only a held answer is taken; a call still in flight stays in its slot.
         match std::mem::replace(&mut self.slot, Slot::Idle) {
             Slot::Held(asked, landed) => self.apply(graph, asked, landed, steps),
             other => self.slot = other,
         }
-        let judged = self.judge_shift();
+        let judged = self.judge_shift(graph);
         let reason = self.trigger(graph);
         let plan = reason.map(|reason| self.ask(reason, graph, window));
         self.shifted(judged, reason, graph.ended(), steps);
@@ -193,8 +199,8 @@ impl ProceduralRun {
             match step {
                 Step::Reached { checkpoint, edge, via, beat } => {
                     // Every reach, the start's included, names its beat in the
-                    // frontier it belongs to (ADR 21.12.26j §2).
-                    *beat = self.frontier.beat(beat_of(checkpoint)).cloned();
+                    // frontier it belongs to (ADR 21.12.26j §2), or `goal_close`'s.
+                    *beat = self.beat_here(checkpoint);
                     let Some(edge) = edge else { continue };
                     moved.crossed = true;
                     self.progress.since_crossing = 0;
@@ -236,13 +242,13 @@ impl ProceduralRun {
         if self.progress.trace.len() >= bound {
             return Some(log(LogLevel::Error, format!("a trace entry for `{beat}` was refused: the trace already holds max_beats + 1 ({bound})")));
         }
-        let found = self.frontier.beat(beat);
+        let found = self.beat_here(beat);
         self.progress.trace.push(TracedBeat {
             id: beat.to_owned(),
-            atom: found.map(|b| b.atom),
-            topic: found.and_then(|b| b.topic.clone()),
-            goal: found.and_then(|b| b.goal.clone()),
-            ending: found.and_then(|b| b.ending.clone()),
+            atom: found.as_ref().map(|b| b.atom),
+            topic: found.as_ref().and_then(|b| b.topic.clone()),
+            goal: found.as_ref().and_then(|b| b.goal.clone()),
+            ending: found.and_then(|b| b.ending),
             left_by_edge: None,
             via,
             entered_turn: self.progress.turns,
