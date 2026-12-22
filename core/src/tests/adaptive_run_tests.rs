@@ -32,7 +32,7 @@ pub(super) fn reasons(run: &Scripted) -> Vec<String> {
 }
 
 /// The `DialogueShifted` events among `events`, as `(agenda, plan)`.
-fn shifts(events: &[EmbedEvent]) -> Vec<(Vec<String>, ShiftPlan)> {
+pub(super) fn shifts(events: &[EmbedEvent]) -> Vec<(Vec<String>, ShiftPlan)> {
     events.iter().filter_map(|e| match e {
         EmbedEvent::DialogueShifted { agenda, plan, .. } => Some((agenda.clone(), *plan)),
         _ => None,
@@ -78,8 +78,8 @@ fn every_plan_body_carries_the_agenda() {
 #[test]
 fn the_model_steps_once_per_finished_turn() {
     let turns = vec![
-        bearing("tea"),
-        crossing("p1_0_x0", "p1_1"),
+        crossing_bearing("p1_0_x0", "p1_1", "tea"),
+        vec![],
         crossing("p1_1_x0", "p1_2"),
         crossing("p1_2_try", "p1_2_again"),
         crossing("p1_2_again_x0", "p1_3"),
@@ -93,9 +93,9 @@ fn the_model_steps_once_per_finished_turn() {
     assert_eq!(scores(&run), [500, 450, 350], "an idle fact change steps nothing");
     run.say();
     let tea = raised(450);
-    assert_eq!(scores(&run), [500, tea, 350], "one topic observation");
+    assert_eq!(scores(&run), [500, tea, 350], "one topic observation; the crossing's plan landing steps nothing");
     run.say();
-    assert_eq!(scores(&run)[1], relaxed(tea as i32, 450, 1), "a crossing with no topic: one observation; its plan landing steps nothing");
+    assert_eq!(scores(&run)[1], relaxed(tea as i32, 450, 1), "a turn with no topic: one observation");
     run.say();
     assert_eq!(scores(&run)[1], relaxed(tea as i32, 450, 2));
     run.say();
@@ -200,12 +200,13 @@ fn topics_go_out_only_with_edges() {
     let turns = vec![
         crossing_bearing("p1_0_x0", "p1_1", "tea"),
         vec![TurnFrame::Topic { id: "night".into() }, TurnFrame::Topic { id: "tea".into() }],
-        vec![TurnFrame::Topic { id: "tea".into() }, TurnFrame::Topic { id: "river".into() }],
+        // `river` first, or `tea` would cross this Elicit's done exit (ADR 23.12.26a).
+        vec![TurnFrame::Topic { id: "river".into() }, TurnFrame::Topic { id: "tea".into() }],
         crossing("p1_1_x0", "p1_2"),
         crossing("p1_2_x0", "p1_3"),
         bearing("tea"),
     ];
-    let plans = vec![planned(first_plan()), kept("unavailable"), kept("unavailable"), kept("unavailable")];
+    let plans = vec![planned(first_plan()), kept("unavailable"), kept("unavailable"), kept("unavailable"), kept("unavailable")];
     let run = scripted(&adaptive_stall(None), session(), plans, turns);
     run.say();
     assert_eq!(scores(&run)[1], raised(450), "a topic held until `done`, before a `transition`");
@@ -227,18 +228,22 @@ fn topics_go_out_only_with_edges() {
     assert!(turn_bodies(&procedural)[0]["checkpoint"].get("topics").is_none(), "a procedural run never sends them");
 }
 
+/// The turns that shift the agenda on `p1_1`, an Elicit on `tea`: on the Open
+/// `river` would cross to it instead (ADR 23.12.26a §5).
+fn crossed_then_river() -> Vec<Vec<TurnFrame>> {
+    vec![crossing("p1_0_x0", "p1_1"), bearing("river")]
+}
+
 // 21.12.26j AC5
 #[test]
 fn a_shift_plan_carries_its_beats() {
-    let shifted = fragment("p1_0", vec![
-        to(beat("p1_0", "open", 0), "p2_1"),
-        to(on(beat("p2_1", "reveal", 1), "river"), "p2_2"),
-        ending(beat("p2_2", "close", 2), "sold"),
-    ]);
-    let run = scripted(&adaptive_stall(None), session(), vec![planned(first_plan()), planned(shifted.clone())], vec![bearing("river")]);
+    let shifted = replan_from_elicit("p1_1", "p3");
+    let plans = vec![planned(first_plan()), kept("unavailable"), planned(shifted.clone())];
+    let run = scripted(&adaptive_stall(None), session(), plans, crossed_then_river());
+    run.say();
     let mut events = run.say();
     events.extend(run.quiet());
-    assert_eq!(reasons(&run), ["start", "shift"]);
+    assert_eq!(reasons(&run), ["start", "crossed", "shift"]);
     let beats = events.iter().find_map(|e| match e {
         EmbedEvent::DialoguePlanned { outcome: PlanOutcome::Accepted, beats, .. } => Some(beats.clone()),
         _ => None,
@@ -250,11 +255,13 @@ fn a_shift_plan_carries_its_beats() {
 // 18.12.26d AC5
 #[test]
 fn a_shift_over_threshold_asks_one_shift_plan() {
-    let run = scripted(&adaptive_stall(None), session(), vec![planned(first_plan()), kept("unavailable")], vec![bearing("river")]);
+    let plans = vec![planned(first_plan()), kept("unavailable"), kept("unavailable")];
+    let run = scripted(&adaptive_stall(None), session(), plans, crossed_then_river());
+    run.say();
     let events = run.say();
-    assert_eq!(reasons(&run), ["start", "shift"]);
-    let body = &run.plans()[1];
-    assert_eq!((body["current"].as_str(), body["id_prefix"].as_str()), (Some("p1_0"), Some("p2")), "from the current beat");
+    assert_eq!(reasons(&run), ["start", "crossed", "shift"]);
+    let body = &run.plans()[2];
+    assert_eq!((body["current"].as_str(), body["id_prefix"].as_str()), (Some("p1_1"), Some("p3")), "from the current beat");
     assert_eq!(body["frontier"], first_plan(), "with the frontier");
     assert_eq!(agenda(body), Some(ids(&RIVER_FIRST)));
     assert_eq!(shifts(&events), [(ids(&RIVER_FIRST), ShiftPlan::Asked)]);
@@ -322,16 +329,26 @@ fn a_shift_in_flight_is_not_queued() {
     assert_eq!(shifts(&events)[0].1, ShiftPlan::Asked);
 }
 
+/// A run with a budget of 1, spent on the Practise `p1_2` by a line on
+/// `river`; `more` are the turns after it.
+fn shifted_on_practise(more: Vec<Vec<TurnFrame>>) -> Scripted {
+    let mut turns = vec![crossing("p1_0_x0", "p1_1"), crossing("p1_1_x0", "p1_2"), bearing("river")];
+    turns.extend(more);
+    let plans = vec![planned(first_plan()), kept("unavailable"), kept("unavailable"), kept("unavailable")];
+    let run = scripted(&adaptive_stall(Some(1)), session(), plans, turns);
+    (0..3).for_each(|_| drop(run.say()));
+    run
+}
+
 // 18.12.26d AC9
 #[test]
 fn the_budget_counts_asks_and_bounds_the_run() {
-    let plans = vec![planned(first_plan()), kept("unavailable")];
-    let run = scripted(&adaptive_stall(Some(1)), session(), plans, vec![bearing("river"), bearing("tea")]);
-    run.say();
+    // On a Practise, whose done exit no topic crosses.
+    let run = shifted_on_practise(vec![bearing("tea")]);
     assert_eq!(adaptive(&run)["shifts"], 1, "a shift ask counts before its answer");
     let events = run.say();
     assert_eq!(shifts(&events), [(ids(&["tea", "river", "paid_up"]), ShiftPlan::Spent)]);
-    assert_eq!(reasons(&run), ["start", "shift"], "a spent budget asks no more");
+    assert_eq!(reasons(&run), ["start", "crossed", "exhausted", "shift"], "a spent budget asks no more");
     assert_eq!(adaptive(&run)["model"]["topics"][0]["raised"], 1, "the model still steps");
     let progress = run.procedural().progress;
     assert_eq!(usize::from(progress.plans), run.plans().len());
@@ -341,20 +358,25 @@ fn the_budget_counts_asks_and_bounds_the_run() {
 // 18.12.26d AC10
 #[test]
 fn a_restore_keeps_the_model_and_the_spent_budget() {
-    let run = scripted(&adaptive_stall(Some(1)), session(), vec![planned(first_plan()), kept("unavailable")], vec![bearing("river")]);
-    run.say();
+    let run = shifted_on_practise(vec![]);
     let saved = adaptive(&run);
     assert_eq!((saved["shifts"].clone(), saved["model"]["carried"].clone()), (json!(1), json!(RIVER_FIRST)), "the model, its `carried` included");
     let resumed = scripted(&adaptive_stall(Some(1)), restoring(&run.snapshot()), vec![], vec![bearing("tea")]);
+    // The load's own ask must land first, or the shift would say `in_flight`.
+    resumed.quiet();
     assert_eq!(adaptive(&resumed), saved, "resumed as saved");
     let events = resumed.say();
-    assert_eq!((shifts(&events)[0].1, resumed.plans().len()), (ShiftPlan::Spent, 0), "a spent budget stays spent");
+    assert_eq!(shifts(&events)[0].1, ShiftPlan::Spent, "a spent budget stays spent");
+    assert_eq!(reasons(&resumed), ["exhausted"], "the restored beat's own plan, and no `shift`");
 }
 
 /// The adaptive progress of a run that shifted once, for AC11's edits.
 fn saved_run() -> Scripted {
-    let run = scripted(&adaptive_stall(Some(1)), session(), vec![planned(first_plan()), kept("unavailable")], vec![bearing("river")]);
+    let plans = vec![planned(first_plan()), kept("unavailable"), kept("unavailable")];
+    let run = scripted(&adaptive_stall(Some(1)), session(), plans, crossed_then_river());
     run.say();
+    run.say();
+    assert_eq!(adaptive(&run)["shifts"], 1);
     run
 }
 
@@ -410,22 +432,27 @@ fn a_restore_that_would_refill_or_misshape_is_refused() {
 // 18.12.26d AC12
 #[test]
 fn a_kept_or_failed_shift_plan_is_not_retried() {
-    let rejected = planned(fragment("p1_0", vec![beat("p1_0", "close", 0)]));
+    let rejected = planned(fragment("p1_1", vec![beat("p1_1", "close", 0)]));
     for answer in [kept("rejected"), kept("unavailable"), rejected] {
-        let run = scripted(&adaptive_stall(Some(3)), session(), vec![planned(first_plan()), answer], vec![bearing("river"), vec![], vec![]]);
+        let plans = vec![planned(first_plan()), kept("unavailable"), answer];
+        let run = scripted(&adaptive_stall(Some(3)), session(), plans, crossed_then_river());
+        run.say();
         run.say();
         assert_eq!(run.frontier(), first_plan(), "the frontier is kept");
         run.say();
         run.say();
-        assert_eq!(reasons(&run), ["start", "shift"], "nothing asks it again: `carried` holds what it sent");
+        assert_eq!(reasons(&run), ["start", "crossed", "shift"], "nothing asks it again: `carried` holds what it sent");
     }
-    let (fake, embed, d) = wire(&adaptive_stall(Some(3)), vec![planned_reply(&first_plan()), refused(503, "unavailable")], vec![Ok(vec![topic("river")]), Ok(vec![]), Ok(vec![])]);
-    for _ in 0..3 {
+    let plans = vec![planned_reply(&first_plan()), kept_reply("unavailable"), refused(503, "unavailable")];
+    let turns = vec![Ok(vec![transition("p1_0_x0", "p1_1")]), Ok(vec![topic("river")]), Ok(vec![]), Ok(vec![])];
+    let (fake, embed, d) = wire(&adaptive_stall(Some(3)), plans, turns);
+    for _ in 0..4 {
         say(&embed, d);
     }
-    assert_eq!(fake.seen().iter().filter(|s| s.path == PLAN).count(), 2, "a failed shift plan is not retried");
+    assert_eq!(fake.seen().iter().filter(|s| s.path == PLAN).count(), 3, "a failed shift plan is not retried");
 
-    // Timed out, under paused time: the core's own wait.
+    // Timed out, under paused time: the core's own wait. The `start` plan times
+    // out too, so the run is on the seed's Open, which `river` does not leave.
     let api = Arc::new(FakeApi::default());
     *api.plan_delay.lock().unwrap() = Some(std::time::Duration::from_secs(20));
     *api.turn_scripts.lock().unwrap() = vec![bearing("river"), vec![]].into();
@@ -456,9 +483,10 @@ fn a_dark_planner_turns_plans_off_and_the_model_steps() {
 #[test]
 fn dialogue_shifted_says_how_the_shift_was_served() {
     // A budget of 0 never asks a shift: `spent`.
-    let run = scripted(&adaptive_stall(Some(0)), session(), vec![planned(first_plan())], vec![bearing("river")]);
+    let run = scripted(&adaptive_stall(Some(0)), session(), vec![planned(first_plan())], crossed_then_river());
+    run.say();
     let events = run.say();
-    assert_eq!((shifts(&events), run.plans().len()), (vec![(ids(&RIVER_FIRST), ShiftPlan::Spent)], 1));
+    assert_eq!((shifts(&events), run.plans().len()), (vec![(ids(&RIVER_FIRST), ShiftPlan::Spent)], 2));
 
     // After the `DialoguePlanned` of the same settle point: a crossed answer
     // held through a turn is applied at (4), then the shift is asked at (5).
@@ -492,10 +520,11 @@ fn dialogue_shifted_says_how_the_shift_was_served() {
 #[test]
 fn no_score_or_fact_value_leaves_the_device() {
     let plans = vec![planned(first_plan()), kept("unavailable"), kept("unavailable")];
-    let run = scripted(&adaptive_stall(Some(2)), session(), plans, vec![bearing("river"), crossing("p1_0_x0", "p1_1")]);
+    let run = scripted(&adaptive_stall(Some(2)), session(), plans, crossed_then_river());
     run.embed.dialogue_set_fact(run.d, "lanterns", FactValue::Number(4242.into())).unwrap();
     let mut events = run.say();
     events.extend(run.say());
+    assert_eq!(reasons(&run), ["start", "crossed", "shift"], "every reason but `exhausted` is read");
     let mut bodies = run.plans();
     bodies.extend(turn_bodies(&run));
     for body in &bodies {

@@ -386,6 +386,13 @@ run and keeps the NPC's model beside the frontier (ADR 18.12.26d).
   `checkpoint.topics`, the open topics as `{id, about}`, for the judge to name
   one; a turn that offers none carries no topics. A `topic` the turn did not
   send is ignored, with a `warn` log.
+- **The topic that answers the beat.** When the judge names a topic and no
+  transition, the core crosses the exit that topic answers: an Elicit's done
+  exit on its own topic, else the first detour onto it, else an Open's done
+  exit, unless that leads to a Close. It is reported as `CheckpointReached`
+  with `via: judge`, and an `info` log names the edge and the topic. Any other
+  beat stays, and a transition the judge did name is never overruled (ADR
+  23.12.26a).
 - **The topic on the plan.** A plan body carries `player_topic`, the topic the
   judge named on the last finished turn, so the planner can put a detour onto
   it. It is absent when that turn named none, on the `start` plan, and until

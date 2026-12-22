@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 
 use crate::api::TurnFrame;
 use crate::dialogue::graph::procedural::goal_edge::{GOAL_CLOSE, expand_run};
-use crate::tests::adaptive_fixture::{adaptive, adaptive_of, bearing, drives, raised, relaxed, scores};
+use crate::tests::adaptive_fixture::{adaptive, adaptive_of, crossing_bearing, drives, raised, relaxed, scores};
 use crate::tests::fake_api::FakeApi;
 use crate::tests::procedural_fixture::*;
 use crate::tests::{config, unpaused};
@@ -34,11 +34,11 @@ fn bounded(max_turns: u16, max_beats: u16) -> Value {
     })))
 }
 
-fn adaptive_judged() -> Value {
+pub(super) fn adaptive_judged() -> Value {
     adaptive_of(judged(tea_stall()), drives(), json!({ "threshold": 3, "budget": 2 }))
 }
 
-fn boy() -> GraphSession {
+pub(super) fn boy() -> GraphSession {
     GraphSession { npc: Some("boy".into()), ..session() }
 }
 
@@ -296,7 +296,7 @@ fn the_close_is_named_in_events() {
 fn the_model_sees_the_goal_met() {
     // `tea` is raised once, then relaxes once per observation: a count of them.
     let tea = raised(450) as i32;
-    let run = run_of(&adaptive_judged(), vec![bearing("tea"), onto_close("p1_0"), vec![]]);
+    let run = run_of(&adaptive_judged(), vec![crossing_bearing("p1_0_x0", "p1_1", "tea"), onto_close("p1_1"), vec![]]);
     say(&run, 2);
     assert_eq!((adaptive(&run)["met"].clone(), adaptive(&run)["model"]["drives"][0]["settled"].clone()), (json!(["paid_up"]), json!(true)));
     assert_eq!(scores(&run)[1], relaxed(tea, 450, 2), "the goal and the topic");
@@ -309,7 +309,7 @@ fn the_model_sees_the_goal_met() {
         to(on(beat("p1_2", "reveal", 2), "river"), "p1_3"),
         ending(sketch(beat("p1_3", "close", 3)), "sold"),
     ]);
-    let turns = vec![bearing("tea"), crossing("p1_0_x0", "p1_1"), crossing("p1_1_x0", "p1_2"), onto_close("p1_2")];
+    let turns = vec![crossing_bearing("p1_0_x0", "p1_1", "tea"), vec![], crossing("p1_1_x0", "p1_2"), onto_close("p1_2")];
     let run = scripted(&adaptive_judged(), boy(), vec![planned(plan)], turns);
     say(&run, 3);
     assert_eq!((adaptive(&run)["met"].clone(), scores(&run)[1]), (json!(["paid_up"]), relaxed(tea, 450, 3)), "met by the Practise's done edge");

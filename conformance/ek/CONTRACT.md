@@ -178,9 +178,14 @@ Every binding over the core replays every case through its own surface.
   and says `in_flight`; a spent budget asks nothing and says `spent`; and a
   dark planner (`404`) walks the seed and says `off`. A plan after a turn
   whose topic was judged carries it as `player_topic`; after any other
-  finished turn the member is absent (ADR 22.12.26p). The topic is scripted
-  as a turn frame, `{ event: topic, data: { id } }`. The restore rules are
-  the core's unit tests, not cases: a case would write the model's text by
+  finished turn the member is absent (ADR 22.12.26p). A finished turn that
+  names a topic it sent and carries no `transition` crosses the exit that topic
+  answers, `via: judge`: an Elicit's done exit on its own topic, else the
+  beat's first detour onto it, else an Open's done exit unless that leads to a
+  Close (ADR 23.12.26a). Any other such turn stays, and a turn that carried a
+  `transition`, even a refused one, crosses nothing on its topic. The topic is
+  scripted as a turn frame, `{ event: topic, data: { id } }`. The restore rules
+  are the core's unit tests, not cases: a case would write the model's text by
   hand.
 - **EK16 — a dialogue with `knowledge` runs as today when its file cannot be
   read, and says so once** (ADR 18.12.26h). A `dialogue_load` of a

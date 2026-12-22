@@ -5,7 +5,8 @@ tier: ek
 # plan (ADR 18.12.26d D5, D6): `river` rises over `paid_up` and `tea`, all
 # three positions move, so the run asks from the beat it is on, with the
 # frontier and the new agenda, and says `asked`. The plan names the turn's
-# topic as `player_topic` (ADR 22.12.26p).
+# topic as `player_topic` (ADR 22.12.26p). The first turn crosses to the
+# Elicit on `tea`: on the Open, `river` would cross instead (ADR 23.12.26a).
 serve:
   - route: { operation: planDialogue }
     expect_request:
@@ -14,7 +15,20 @@ serve:
       json: { status: planned, fragment: { anchor: p1_0, beats: [{ id: p1_0, atom: open, depth: 0, exits: [{ to: p1_1 }] }, { id: p1_1, atom: elicit, depth: 1, topic: tea, exits: [{ to: p1_2 }] }, { id: p1_2, atom: practise, depth: 2, topic: tea, goal: paid_up, exits: [{ to: p1_3 }] }, { id: p1_3, atom: close, depth: 3, sketch: true, ending: sold }] } }
   - route: { operation: sendDialogueTurn }
     expect_request:
-      body: { checkpoint: { id: p1_0, topics: [{ id: tea, about: the tea on offer }, { id: river, about: the river }] } }
+      body: { checkpoint: { id: p1_0 } }
+    respond:
+      sse:
+        - { event: delta, data: { text: 好 } }
+        - { event: transition, data: { edge: p1_0_x0, to: p1_1 } }
+        - { event: done, data: {} }
+  - route: { operation: planDialogue }
+    expect_request:
+      body: { reason: crossed, current: p1_1, id_prefix: p2 }
+    respond:
+      json: { status: kept, reason: unavailable }
+  - route: { operation: sendDialogueTurn }
+    expect_request:
+      body: { checkpoint: { id: p1_1, topics: [{ id: tea, about: the tea on offer }, { id: river, about: the river }] } }
     respond:
       sse:
         - { event: delta, data: { text: 好 } }
@@ -22,7 +36,7 @@ serve:
         - { event: done, data: {} }
   - route: { operation: planDialogue }
     expect_request:
-      body: { reason: shift, current: p1_0, id_prefix: p2, frontier: { anchor: p1_0 }, agenda: [river, paid_up, tea], player_topic: river }
+      body: { reason: shift, current: p1_1, id_prefix: p3, frontier: { anchor: p1_0 }, agenda: [river, paid_up, tea], player_topic: river }
     respond:
       json: { status: kept, reason: unavailable }
 host:
@@ -36,8 +50,11 @@ host:
   - poll_until: { event: checkpoint_reached, match: { checkpoint: p1_0, via: start }, within_ms: 3000 }
   - command: { type: dialogue_say, dialogue: $last, line: 你好 }
   - poll_until: { event: npc_turn, match: { update: { type: finished } }, within_ms: 2000 }
+  - poll_until: { event: dialogue_planned, match: { outcome: kept, reason: unavailable }, within_ms: 3000 }
+  - command: { type: dialogue_say, dialogue: $last, line: 你好 }
+  - poll_until: { event: npc_turn, match: { update: { type: finished } }, within_ms: 2000 }
   - poll_until: { event: dialogue_shifted, match: { agenda: [river, paid_up, tea], plan: asked }, within_ms: 2000 }
   - poll_until: { event: dialogue_planned, match: { outcome: kept, reason: unavailable }, within_ms: 3000 }
   - close: {}
 expect:
-  requests: { count: 3 }
+  requests: { count: 5 }

@@ -5,9 +5,9 @@
 module Lingara
   module Embed
     # This kit release, SemVer: the default elementSrc reads it.
-    VERSION = "0.3.0-alpha.9"
+    VERSION = "0.3.0-alpha.10"
 
     # The same version in the RubyGems spelling the gemspec uses.
-    GEM_VERSION = "0.3.0.pre.alpha.9"
+    GEM_VERSION = "0.3.0.pre.alpha.10"
   end
 end

@@ -78,10 +78,12 @@ fn sent_topic<'a>(sent: &[String], id: &'a str, steps: &mut Vec<graph::Step>) ->
 }
 
 /// Back to `Idle`. Only a finished turn moves the window, and only it
-/// crosses its held transition, after `Finished`; a failed one leaves both as
-/// they were, so saying the line again sends the same state. Then the settle
-/// point: for a procedural run, a plan answer held during the turn is applied
-/// after the held crossing (ADR 3.11.26j D3).
+/// crosses, after `Finished`: its held transition, or, when it held none, the
+/// exit its topic answers (ADR 23.12.26a §2). A transition the graph refuses
+/// is still the judge's choice, so the topic does not stand in for it. A
+/// failed turn leaves both as they were, so saying the line again sends the
+/// same state. Then the settle point: for a procedural run, a plan answer held
+/// during the turn is applied after the crossing (ADR 3.11.26j D3).
 async fn end_turn(shared: &Arc<Shared>, dialogue: DialogueId, request: RequestId, result: Result<Received, EmbedError>) {
     let ended = shared.dialogues.with(dialogue, |d| {
         let Some(turn) = d.turn.take_if(|t| t.request == request) else { return Ok(None) };
@@ -95,6 +97,9 @@ async fn end_turn(shared: &Arc<Shared>, dialogue: DialogueId, request: RequestId
                 steps = graph.apply_judged(&turn.sent, edge, to);
             }
             topic = got.topic.as_deref().and_then(|id| sent_topic(&turn.topics, id, &mut steps));
+            if got.held.is_none() {
+                steps.extend(d.cross_on_topic(&turn.sent, topic));
+            }
         }
         Ok(Some(d.settle(&before, steps, result.is_ok().then_some(Finished { topic }))))
     });

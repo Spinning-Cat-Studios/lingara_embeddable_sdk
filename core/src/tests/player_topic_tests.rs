@@ -45,21 +45,23 @@ fn a_crossed_plan_names_the_player_topic() {
 // 22.12.26p AC2
 #[test]
 fn a_shift_plan_names_the_player_topic() {
-    let run = scripted(&adaptive_stall(None), session(), vec![planned(first_plan())], vec![bearing("river")]);
+    let run = scripted(&adaptive_stall(None), session(), vec![planned(first_plan())], vec![crossing("p1_0_x0", "p1_1"), bearing("river")]);
     run.say();
-    assert_eq!(reasons(&run), ["start", "shift"]);
-    assert_eq!(named(&run), [None, Some(json!("river"))]);
+    run.say();
+    assert_eq!(reasons(&run), ["start", "crossed", "shift"]);
+    assert_eq!(named(&run), [None, None, Some(json!("river"))]);
 }
 
 // 22.12.26p AC3
 #[test]
 fn no_topic_sends_no_member() {
     // The turn before named `tea`; the last finished turn named nothing.
-    let run = scripted(&adaptive_stall(None), session(), vec![planned(first_plan())], vec![bearing("tea"), crossing("p1_0_x0", "p1_1")]);
+    let turns = vec![crossing_bearing("p1_0_x0", "p1_1", "tea"), crossing("p1_1_x0", "p1_2")];
+    let run = scripted(&adaptive_stall(None), session(), vec![planned(first_plan())], turns);
     run.say();
     run.say();
-    assert_eq!(reasons(&run), ["start", "crossed"]);
-    assert_eq!(named(&run), [None, None], "neither the `start` plan nor one after a turn with no topic");
+    assert_eq!(reasons(&run), ["start", "crossed", "exhausted"]);
+    assert_eq!(named(&run), [None, Some(json!("tea")), None], "neither the `start` plan nor one after a turn with no topic");
 
     // Saved on an exhausted beat, its last turn on `river`: the topic is not
     // in the snapshot, so the restored run's plan has none.

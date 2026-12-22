@@ -4,9 +4,9 @@
 //! checkpoints, and when. `plan` decides when to ask and runs the one call in
 //! flight, `frontier` checks and applies an answer, `termination` ends the run
 //! on its spec's rules, `goal_edge` offers its success goal on every planned
-//! beat, and `load` opens or restores one. Pure except for the plan task, which
-//! follows `turn.rs`'s shape: one task, its answer applied under the dialogue's
-//! lock.
+//! beat, `topic_edge` crosses the exit a judged topic answers, and `load` opens
+//! or restores one. Pure except for the plan task, which follows `turn.rs`'s
+//! shape: one task, its answer applied under the dialogue's lock.
 //!
 //! The runner itself stays in `Dialogue::graph`, as for a static graph, so a
 //! turn, a fact and a snapshot read it unchanged; this holds the rest of the
@@ -19,6 +19,7 @@ pub(crate) mod goal_edge;
 pub(crate) mod load;
 pub(crate) mod plan;
 mod termination;
+mod topic_edge;
 
 use std::sync::Arc;
 

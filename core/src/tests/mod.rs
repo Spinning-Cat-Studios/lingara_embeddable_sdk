@@ -31,6 +31,7 @@ mod runner_tests;
 mod sqlite_knowledge_tests;
 mod stored_dialogue_tests;
 mod token_tests;
+mod topic_edge_tests;
 mod window_tests;
 mod world_tests;
 

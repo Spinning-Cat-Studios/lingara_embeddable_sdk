@@ -2,7 +2,9 @@ id: ek15.a-spent-budget-asks-no-more
 behaviours: [EK15]
 tier: ek
 # A spent budget asks no shift (ADR 18.12.26d D6, D7): with `budget: 0` the
-# agenda still moves, the run says `spent`, and no plan follows the turn.
+# agenda still moves, the run says `spent`, and no plan follows the turn. The
+# first turn crosses to the Elicit on `tea`, and its `crossed` plan spends
+# nothing: on the Open, `river` would cross instead (ADR 23.12.26a).
 serve:
   - route: { operation: planDialogue }
     expect_request:
@@ -12,6 +14,19 @@ serve:
   - route: { operation: sendDialogueTurn }
     expect_request:
       body: { checkpoint: { id: p1_0 } }
+    respond:
+      sse:
+        - { event: delta, data: { text: 好 } }
+        - { event: transition, data: { edge: p1_0_x0, to: p1_1 } }
+        - { event: done, data: {} }
+  - route: { operation: planDialogue }
+    expect_request:
+      body: { reason: crossed, current: p1_1, id_prefix: p2 }
+    respond:
+      json: { status: kept, reason: unavailable }
+  - route: { operation: sendDialogueTurn }
+    expect_request:
+      body: { checkpoint: { id: p1_1 } }
     respond:
       sse:
         - { event: delta, data: { text: 好 } }
@@ -28,7 +43,10 @@ host:
   - poll_until: { event: checkpoint_reached, match: { checkpoint: p1_0, via: start }, within_ms: 3000 }
   - command: { type: dialogue_say, dialogue: $last, line: 你好 }
   - poll_until: { event: npc_turn, match: { update: { type: finished } }, within_ms: 2000 }
+  - poll_until: { event: dialogue_planned, match: { outcome: kept, reason: unavailable }, within_ms: 3000 }
+  - command: { type: dialogue_say, dialogue: $last, line: 你好 }
+  - poll_until: { event: npc_turn, match: { update: { type: finished } }, within_ms: 2000 }
   - poll_until: { event: dialogue_shifted, match: { agenda: [river, paid_up, tea], plan: spent }, within_ms: 2000 }
   - close: {}
 expect:
-  requests: { count: 2 }
+  requests: { count: 4 }

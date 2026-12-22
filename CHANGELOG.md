@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.3.0-alpha.10 — 2026-12-23
+
+
+Generated from Lingara API 2026-12-saved-koi (development) at spec backend@ac9d5a5a9eacaffd38168ac53876b4a165f272f0.
+
+### Added
+
+### Changed
+
+- An adaptive run moves on when the turn judge names the topic of the beat it is on, or one the beat has a detour onto, but no transition. It also leaves its opening on any topic, unless the opening leads to a Close. The crossing is a `checkpoint_reached` with `via: judge`, as before (ADR 23.12.26a).
+
+### Fixed
+
+### Removed
+
 ## v0.3.0-alpha.9 — 2026-12-22
 
 
