@@ -160,9 +160,12 @@ Every binding over the core replays every case through its own surface.
   a run whose planner never gives it road, `dialogue_ended` carrying the
   `trace`. When its `on_limit` names an ending, the crossing that reaches
   `max_beats` lands on the core's own `limit_close` over its own edge, and a run
-  still open after turn `max_turns - 1` moves there over `‹checkpoint›_limit`
-  (`via: auto`); no plan is asked there, and a goodbye ends the run on
-  `on_limit` (ADR 23.12.26d).
+  still open after turn `max_turns` moves there over `‹checkpoint›_limit`
+  (`via: auto`), where a goodbye ends the run on `on_limit` (ADR 23.12.26d).
+  After `min(2, max_turns / 4)` turns there it moves to `limit_farewell` over
+  `limit_close_limit`, which ends the run on `on_limit` after one turn; with
+  none, it goes to `limit_farewell` at once. No plan is asked on either, and a
+  run takes at most those turns and one more past `max_turns` (ADR 24.12.26b).
 
   The plan route is scripted as the turn is: a `planDialogue` serve step
   answers `json` (`{status: planned, fragment}` or `{status: kept, reason}`),

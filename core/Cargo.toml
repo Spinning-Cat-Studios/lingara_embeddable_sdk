@@ -1,7 +1,7 @@
 [package]
 name = "lingara-embed"
 # The trio's one VERSION (roadmap D10); the release tooling writes both.
-version = "0.3.0-alpha.11"
+version = "0.3.0-alpha.12"
 edition = "2024"
 # The `lingara` library's floor, which a dependent cannot go below.
 rust-version = "1.87"
@@ -34,7 +34,7 @@ knowledge = ["dep:rusqlite"]
 [dependencies]
 # The dialogue.v1 IR and its predicate language (ADR 28.10.26f D11), packaged
 # with this crate and pinned exactly, as bevy pins this one.
-lingara-dialogue-ir = { path = "../dialogue-ir", version = "=0.3.0-alpha.11" }
+lingara-dialogue-ir = { path = "../dialogue-ir", version = "=0.3.0-alpha.12" }
 log = "0.4"
 # C0's exact version (ADR 18.12.26a §9: the newest whose MSRV is at most
 # 1.87), so the workspace lockfile carries one SQLite. `bundled`: one SQLite

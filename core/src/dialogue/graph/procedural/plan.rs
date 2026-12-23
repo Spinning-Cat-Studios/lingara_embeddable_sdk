@@ -59,9 +59,10 @@ impl ProceduralRun {
     /// both once per beat; an adaptive run's `shift` ranks third, exempt from
     /// once per beat, and fires only when this settle point's step shifted
     /// with budget left (ADR 18.12.26d D4). A run with planning off, or
-    /// ended, asks nothing; nor does one on `goal_close` or `limit_close`,
-    /// which are no beat of the frontier a plan would send (ADR 22.12.26n §3),
-    /// or at `max_beats`, where no planned beat can follow (ADR 23.12.26d §5).
+    /// ended, asks nothing; nor does one on `goal_close`, `limit_close` or
+    /// `limit_farewell`, which are no beat of the frontier a plan would send
+    /// (ADR 22.12.26n §3, 24.12.26b §5), or at `max_beats`, where no planned
+    /// beat can follow (ADR 23.12.26d §5).
     pub(super) fn trigger(&self, graph: &GraphState) -> Option<&'static str> {
         if graph.ended() || self.plans_off || self.past_planning(graph) || !matches!(self.slot, Slot::Idle) {
             return None;

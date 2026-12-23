@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.3.0-alpha.12 — 2026-12-24
+
+
+Generated from Lingara API 2026-12-saved-koi (development) at spec backend@ac9d5a5a9eacaffd38168ac53876b4a165f272f0.
+
+### Added
+
+### Changed
+
+- **Behaviour change:** a procedural or adaptive run at its limit now winds down before it closes, and **a run whose `termination.on_limit` names an ending may take up to 3 turns more than `max_turns`**, each metered as any turn. `max_turns` is now the last ordinary turn. On `limit_close` the character says it will have to stop soon, for up to `min(2, max_turns / 4)` turns: a goodbye there ends the run on `on_limit`, and the success goal can still be met. If neither happens the run moves to a new checkpoint, `limit_farewell`, where the character says goodbye, and ends on `on_limit` after that one turn. A game can now see `CheckpointReached` for `limit_farewell`, a checkpoint no plan listed. No stall ends a run on either beat. For a strict stop at `max_turns`, leave `on_limit` at its default (`abandoned`). An older core refuses a snapshot saved on `limit_farewell` (ADR 24.12.26b).
+
+### Fixed
+
+### Removed
+
 ## v0.3.0-alpha.11 — 2026-12-23
 
 

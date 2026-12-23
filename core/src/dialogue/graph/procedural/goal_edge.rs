@@ -11,7 +11,7 @@ use lingara_dialogue_ir::disposition::Stance;
 use lingara_dialogue_ir::procedural::{AtomKind, Beat, GAME_WORDING, PlanFragment, ProceduralDialogue, expand};
 use lingara_dialogue_ir::{Checkpoint, DialogueIr, Edge, IrError};
 
-use super::limit_close::{LIMIT_CLOSE, limit_beat};
+use super::limit_close::{is_goodbye, limit_beat};
 use super::{ProceduralRun, beat_of};
 use crate::dialogue::graph::GraphState;
 
@@ -25,7 +25,7 @@ const GOAL: &str = "_goal";
 pub(super) struct JudgedGoal<'a> {
     describe: &'a str,
     pub(super) when: &'a str,
-    ending: &'a str,
+    pub(super) ending: &'a str,
 }
 
 /// §1's condition, read from the document each time so the run keeps no field
@@ -80,10 +80,10 @@ pub(super) fn edge(id: String, to: &str, when: &str) -> Edge {
 
 /// The beat a checkpoint belongs to: `fragment`'s, or for a standing Close,
 /// which no fragment holds, a Close on the success ending, or on `on_limit`
-/// for `limit_close` (ADR 23.12.26d).
+/// for `limit_close` and `limit_farewell` (ADR 23.12.26d, 24.12.26b).
 pub(super) fn beat_at(doc: &ProceduralDialogue, npc: &str, fragment: &PlanFragment, checkpoint: &str) -> Option<Beat> {
-    if checkpoint == LIMIT_CLOSE {
-        return limit_beat(doc);
+    if is_goodbye(checkpoint) {
+        return limit_beat(doc, checkpoint);
     }
     if checkpoint != GOAL_CLOSE {
         return fragment.beat(beat_of(checkpoint)).cloned();

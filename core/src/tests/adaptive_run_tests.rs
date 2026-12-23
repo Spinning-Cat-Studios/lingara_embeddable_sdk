@@ -509,8 +509,9 @@ fn dialogue_shifted_says_how_the_shift_was_served() {
     }).collect();
     assert_eq!(order, ["planned", "shifted"]);
 
-    // A run that ends at the settle point emits none.
-    let doc = adaptive_of(tea_stall_ending(json!({ "max_turns": 1, "max_beats": 6, "on_limit": "walked_off" })), drives(), json!({ "threshold": 3 }));
+    // A run that ends at the settle point emits none: with the default
+    // `on_limit` it has no goodbye, so its first turn is its last.
+    let doc = adaptive_of(tea_stall_ending(json!({ "max_turns": 1, "max_beats": 6 })), drives(), json!({ "threshold": 3 }));
     let run = scripted(&doc, session(), vec![planned(first_plan())], vec![bearing("river")]);
     let events = run.say();
     assert!(events.iter().any(|e| matches!(e, EmbedEvent::DialogueEnded { .. })) && shifts(&events).is_empty(), "{events:?}");

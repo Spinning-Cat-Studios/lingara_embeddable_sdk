@@ -309,7 +309,7 @@ calls.
   flight is dropped, and an answer that lands after the run moved is `kept`
   `stale` and followed by one plan from where it is. A plan never moves a
   streaming turn: an answer that lands mid-turn is applied after `done`. On
-  `goal_close` and `limit_close` (below), and on any beat once `beats` has
+  `goal_close`, `limit_close` and `limit_farewell` (below), and on any beat once `beats` has
   reached `max_beats`, the core plans nothing.
 - **The goal met from anywhere.** A success goal with a `predicate` ends the
   run from any beat once it holds. One with only a `when` is judged: when the
@@ -318,24 +318,34 @@ calls.
   first, as the edge `‹checkpoint›_goal`. A sketch and a Close already on the
   success ending do not. Meeting it moves the run to **`goal_close`**, a Close
   the core adds, where the player can still settle the deal; the run then ends
-  on the success ending at the goodbye, at a stall or at `max_turns`. Nothing
+  on the success ending at the goodbye, at a stall or at the hard stop (below). Nothing
   but closing the dialogue leads elsewhere, so a player who backs out there
   still ends on success: a game that grants something on that ending should
   word the `when` as the finished act ("the customer has paid for a book"), or
   use a `predicate`. A spec whose own ending is named `goal_close` gets no goal
   edges (ADR 22.12.26n).
 - **The goodbye at the limit.** When `termination.on_limit` names an ending, a
-  run at its limit is not cut off: it moves to **`limit_close`**, a second Close
-  the core adds, where the character answers, settles what is open and says
-  goodbye. The crossing that reaches `max_beats` lands there over its own edge,
-  instead of on the planned beat it led to. A run still open after turn
-  `max_turns - 1` moves there over `‹checkpoint›_limit`, `via: auto`, an edge in
-  no graph, so the last turn is the goodbye and `max_turns` is still the most
-  turns a run takes. The goal's `when` is offered there first where every planned
-  beat offers it, and leads to `goal_close`; a goodbye, a stall or `max_turns`
-  ends the run on `on_limit`. A run already on a planned Close (not a sketch) or
-  on `goal_close` stays there. With the default `on_limit` (`abandoned`), or an
-  ending named `limit_close`, the run ends at the limit (ADR 23.12.26d).
+  run at its limit is not cut off: it winds down on **`limit_close`**, a second
+  Close the core adds, where the character answers, settles what is open and
+  says it will have to stop soon. The crossing that reaches `max_beats` lands
+  there over its own edge, instead of on the planned beat it led to. A run still
+  open after turn `max_turns` moves there over `‹checkpoint›_limit`, `via: auto`,
+  an edge in no graph. The goal's `when` is offered there first where every
+  planned beat offers it, and leads to `goal_close`; a goodbye ends the run on
+  `on_limit`. After `min(2, max_turns / 4)` turns with neither, the run moves to
+  **`limit_farewell`** over `limit_close_limit`, `via: auto`. There the character
+  says goodbye, and the run ends on `on_limit` after that one turn, or on the
+  success ending if the goal is met on it. A run with no turns for a wind-down
+  (`max_turns` 3 or less) goes straight to `limit_farewell`. A run already on a
+  planned Close (not a sketch) or on `goal_close` stays there (ADR 23.12.26d,
+  24.12.26b).
+- **The most turns a run takes.** `max_turns` is the last ordinary turn. A spec
+  whose `on_limit` names an ending gets a grace for the goodbye: the wind-down
+  and one more, so a run takes at most `max_turns + 3` turns (`+ 1` under 4
+  turns, `+ 2` under 8), each metered. That is the hard stop. With the default
+  `on_limit` (`abandoned`), or an ending named `limit_close` or `limit_farewell`,
+  there is no goodbye and no grace: the run ends at the limit, and `max_turns` is
+  a strict stop.
 - **What it costs.** Each plan is one metered `embed:play` unit whatever the
   answer. A run makes at most **`1 + beats`** plan calls, plus one per
   restore, and none once `beats` has reached `termination.max_beats`, so it is
@@ -356,19 +366,21 @@ calls.
   fragment's beats in order, anchor first: each one's atom, topic, goal,
   ending, angle and exits (`dialogue_ir::procedural::Beat`). Every procedural
   or adaptive `CheckpointReached`, the start reach included, carries `beat`,
-  the beat that checkpoint belongs to (`p1_2_again` is `p1_2`'s). `goal_close`
-  and `limit_close` are in no plan's `checkpoints` or `beats`; the reach of each
-  carries a Close beat of that id, on the success ending and on `on_limit`. A kept plan
+  the beat that checkpoint belongs to (`p1_2_again` is `p1_2`'s). `goal_close`,
+  `limit_close` and `limit_farewell` are in no plan's `checkpoints` or `beats`;
+  the reach of each carries a Close beat of that id, on the success ending for
+  the first and on `on_limit` for the others. A kept plan
   carries no `beats` and a static graph's reach no `beat`, so their JSON is
   unchanged. A game can show the plan and the current beat with no state of
   its own (ADR 21.12.26j).
 - **Termination.** The core ends the run: an ending edge; the success goal's
   predicate; `max_beats` and `max_turns` (on `on_limit`, default
   `abandoned`); and `stall.turns` turns with no crossing or accepted replan.
-  Where `on_limit` names an ending, `max_beats` leads to `limit_close` and ends
-  nothing itself, and so does turn `max_turns - 1`, over `‹checkpoint›_limit`;
-  a stall on `limit_close` ends on `on_limit`. On `goal_close`, `max_beats` does
-  not apply, and `max_turns` and the stall end the run on the success ending.
+  Where `on_limit` names an ending, `max_beats` and turn `max_turns` lead to the
+  goodbye and end nothing themselves; the run ends on `on_limit` after its turn
+  on `limit_farewell`, or at the hard stop. No stall ends a run on `limit_close`
+  or `limit_farewell`. On `goal_close`, `max_beats` does not apply, and the hard
+  stop and the stall end the run on the success ending.
 - **The trace.** `DialogueEnded.trace` (and, mid-run,
   `dialogue_snapshot().procedural.progress.trace`) is the whole path the
   player took: one entry per beat, with its beat, topic, goal and ending ids,
@@ -376,8 +388,11 @@ calls.
   left at, and which accepted frontier it was entered under. It holds ids and
   counters, never a line of the conversation or a fact value, so it is safe
   to save or send to your own server. It is bounded by `max_beats + 2`
-  entries (the last can only be `goal_close`), about 10 KB at most, never leaves the device unless you send it,
-  and the planner never reads it. A static run's `trace` is `None`.
+  entries (the last can only be `goal_close` or `limit_farewell`), about 10 KB at
+  most, never leaves the device unless you send it, and the planner never reads
+  it. Both ways out of a goodbye end on `on_limit`; the trace tells them apart: the
+  player left by `limit_close_end`, or the character ended it on
+  `limit_farewell`. A static run's `trace` is `None`.
 - **Saving and restoring.** `dialogue_snapshot().procedural` holds the
   `frontier` and `progress`. Load the same document with them, the graph's
   `checkpoint` and `facts`, and the `window`: the run resumes there, asks no
@@ -425,8 +440,8 @@ run and keeps the NPC's model beside the frontier (ADR 18.12.26d).
   `404`) turns planning off as for a procedural run; the model still steps.
 - **`DialogueShifted { agenda, plan }`** fires once per settle point that
   moved the agenda, after any `DialoguePlanned` of that point. `plan` is the
-  first that holds of `off` (planning is off, or the run is on `goal_close` or
-  `limit_close` or has reached `max_beats`, where nothing is planned), `in_flight`, `carried` (an
+  first that holds of `off` (planning is off, or the run is on `goal_close`,
+  `limit_close` or `limit_farewell` or has reached `max_beats`, where nothing is planned), `in_flight`, `carried` (an
   `exhausted` or `crossed` plan carries it), `spent` (a budget of 0 always says
   so) and `asked`. No score or fact value is in it, or in any body.
 - **Saving and restoring.** An adaptive run's `progress.adaptive` holds the

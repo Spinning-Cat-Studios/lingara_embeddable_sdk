@@ -121,8 +121,8 @@ impl ProceduralRun {
     /// `steps` of its crossing and auto-run, `before` being the checkpoint it
     /// started on: steps (1)–(5), with an adaptive run's step at (3a) and its
     /// `DialogueShifted` at (6) (ADR 18.12.26d D3, D7). A run at a limit moves
-    /// to its goodbye before (1) or after (3) (ADR 23.12.26d §6). Answers the
-    /// plan body to send, if any.
+    /// to its goodbye before (1) or after (3), and from its wind-down to the
+    /// farewell after (3) (ADR 24.12.26b §3). Answers the plan body to send, if any.
     pub fn settle(&mut self, graph: &mut GraphState, before: &str, steps: &mut Vec<Step>, turn: Option<Finished<'_>>, window: &Window) -> Option<Value> {
         let finished = turn.is_some();
         if finished {
@@ -241,8 +241,8 @@ impl ProceduralRun {
     }
 
     /// Appends the entry for a beat the run enters (D13). An append past
-    /// `max_beats + 2` is refused, and says so: `goal_close` can follow a beat
-    /// entered at the limit, and nothing follows it (ADR 23.12.26d §5).
+    /// `max_beats + 2` is refused, and says so: `goal_close` or `limit_farewell`
+    /// can follow a beat entered at the limit, and nothing follows either (ADR 24.12.26b §5).
     fn enter(&mut self, beat: &str, via: CrossedVia) -> Option<Step> {
         let bound = usize::from(self.doc.procedural.termination.max_beats) + 2;
         debug_assert!(self.progress.trace.len() < bound, "the trace outgrew max_beats + 2: termination is broken");

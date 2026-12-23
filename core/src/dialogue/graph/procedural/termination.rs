@@ -4,7 +4,7 @@
 
 use lingara_dialogue_ir::predicate;
 
-use super::limit_close::LIMIT_CLOSE;
+use super::limit_close::{LIMIT_FAREWELL, hard_stop, is_goodbye};
 use super::{Moved, ProceduralRun};
 use crate::dialogue::graph::GraphState;
 
@@ -12,8 +12,8 @@ impl ProceduralRun {
     /// After a crossing, or any idle change: the success goal, then
     /// `max_beats`. A goal with only a `when` has no predicate to read; the
     /// judge meets it over an edge instead, and the crossing onto `goal_close`
-    /// never ends the run on `on_limit` (ADR 22.12.26n §3). Nor does one onto
-    /// `limit_close`, or a planned Close when the spec names an `on_limit`
+    /// never ends the run on `on_limit` (ADR 22.12.26n §3). Nor does one onto a
+    /// goodbye beat, or a planned Close when the spec names an `on_limit`
     /// ending: the run says its goodbye there (ADR 23.12.26d §2, §4).
     pub(super) fn after_crossing(&self, graph: &GraphState, moved: &Moved) -> Option<String> {
         if graph.ended() {
@@ -28,19 +28,24 @@ impl ProceduralRun {
         limited.then(|| termination.on_limit.clone())
     }
 
-    /// After a finished turn: `max_turns`, then the stall rule (turns since
-    /// the last crossing or accepted replan). On `goal_close` the goal was
-    /// met, so both end on the success ending (ADR 22.12.26n §3); on
-    /// `limit_close` a stall ends on `on_limit` too (ADR 23.12.26d §5).
+    /// After a finished turn, in order (ADR 24.12.26b §4): the hard stop,
+    /// `max_turns` plus the goodbye's grace; the farewell, over after one turn;
+    /// then the stall rule (turns since the last crossing or accepted replan),
+    /// which leaves both goodbye beats alone, since each has its own bound. On
+    /// `goal_close` the goal was met, so the first and last end on the success
+    /// ending (ADR 22.12.26n §3).
     pub(super) fn after_turn(&self, graph: &GraphState) -> Option<String> {
         let termination = &self.doc.procedural.termination;
+        let (here, since) = (graph.current().id.as_str(), self.progress.since_crossing);
         let met = self.closing(graph);
-        if self.progress.turns >= termination.max_turns {
+        if self.progress.turns >= hard_stop(&self.doc) {
             return Some(met.unwrap_or(&termination.on_limit).to_owned());
         }
-        let stalled = self.progress.since_crossing >= u16::from(termination.stall.turns);
-        let stall = if graph.current().id == LIMIT_CLOSE { &termination.on_limit } else { &termination.stall.ending };
-        stalled.then(|| met.unwrap_or(stall).to_owned())
+        if here == LIMIT_FAREWELL && since >= 1 {
+            return Some(termination.on_limit.clone());
+        }
+        let stalled = !is_goodbye(here) && since >= u16::from(termination.stall.turns);
+        stalled.then(|| met.unwrap_or(&termination.stall.ending).to_owned())
     }
 
     /// The success ending, once its goal's predicate holds.

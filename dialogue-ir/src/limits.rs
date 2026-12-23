@@ -109,8 +109,8 @@ pub const MAX_AGENDA: usize = 3;
 /// most `1 + max_beats` plan calls, plus one per restore, and an adaptive run
 /// adds at most its budget, so `1 + 64 + 16` = **81 `embed:play` units**, plus
 /// one per restore, at the largest document. With the run's turns (at most
-/// `max_turns` = 200, one unit each) a whole run is at most **281 units**,
-/// plus one per restore.
+/// `max_turns` = 200 and 3 more for the goodbye at the limit, one unit each) a
+/// whole run is at most **284 units**, plus one per restore.
 pub const MAX_SHIFT_BUDGET: u8 = 16;
 /// The integer a drive weight of 1 maps to (`NpcModel::start`). Not a schema
 /// bound.

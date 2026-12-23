@@ -213,15 +213,17 @@ fn the_close_ends_on_success() {
     assert_eq!(ended(&say(&run, 3)), None);
     assert_eq!(ended(&say(&run, 1)), Some(("sold", None)), "stalled after three turns on the Close");
 
-    let run = run_of(&bounded(3, 6), vec![onto_close("p1_0")]);
-    assert_eq!(ended(&say(&run, 2)), None);
-    assert_eq!(ended(&say(&run, 1)), Some(("sold", None)), "`max_turns` on the Close");
+    // The hard stop is one turn past these `max_turns` (ADR 24.12.26b §2).
+    let run = run_of(&bounded(3, 6), vec![vec![], onto_close("p1_0")]);
+    assert_eq!(ended(&say(&run, 3)), None);
+    assert_eq!(ended(&say(&run, 1)), Some(("sold", None)), "the hard stop on the Close");
 
     let run = run_of(&bounded(1, 6), vec![onto_close("p1_0")]);
-    assert_eq!(ended(&say(&run, 1)), Some(("sold", None)), "the goal crossing is itself the last turn");
+    assert_eq!(ended(&say(&run, 1)), None, "met on the last ordinary turn, the goal still gets its goodbye");
+    assert_eq!(ended(&say(&run, 1)), Some(("sold", None)));
 
     // Off the Close, both rules end where the spec says.
-    for doc in [bounded(20, 6), bounded(3, 6)] {
+    for doc in [bounded(20, 6), bounded(2, 6)] {
         assert_eq!(ended(&say(&run_of(&doc, vec![]), 3)), Some(("walked_off", None)));
     }
 }

@@ -135,7 +135,8 @@ reached. Whether a plan is asked, against the budget, is the run's decision.
 at most `1 + max_beats` plan calls, plus one per restore. An adaptive run adds
 at most its budget. At the largest document that is `1 + 64 + 16` = **81
 plan units**, plus one per restore, and a whole run with its turns (at most
-200) is at most **281 units**, plus one per restore.
+200, and 3 more for the goodbye of a spec that names an `on_limit` ending) is at
+most **284 units**, plus one per restore.
 
 ## Knowledge: a database of what each NPC knows (dialogue.v3)
 
