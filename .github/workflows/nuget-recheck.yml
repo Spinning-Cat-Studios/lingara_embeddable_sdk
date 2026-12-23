@@ -1,0 +1,59 @@
+name: NuGet recheck
+
+# Proves that the last two days' releases install from NuGet (ADR 23.12.26c).
+#
+# release.yml lets a pre-release pass with a warning while NuGet is still
+# validating it. That shows NuGet holds the package, not that anyone can
+# install it, so this proves the install later: a notice while the release is
+# under 24 hours old, red from then on. The way back from red is to re-run the
+# publish-nuget job of that release's run, which replaces a copy that failed
+# validation.
+#
+# It keeps no state: a release is due by its age alone. Twice a day gives each
+# one two chances to go red before it is 48 hours old, so one dropped run hides
+# nothing. The scripts are the default branch's, not the tag's.
+
+on:
+  schedule:
+    - cron: '17 5,17 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_NET_RETRY: 10
+
+jobs:
+  recheck:
+    name: Recheck
+    if: github.repository == 'Spinning-Cat-Studios/lingara_embeddable_sdk'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      # Assigned first: a failure inside `echo "due=$(…)"` would be lost.
+      - id: due
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          due=$(sh tools/release/prove-nuget.sh due)
+          echo "due: ${due:-nothing}"
+          echo "due=$due" >> "$GITHUB_OUTPUT"
+      - if: steps.due.outputs.due != ''
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - if: steps.due.outputs.due != ''
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.98.1"
+      - if: steps.due.outputs.due != ''
+        run: |
+          make release-manifest-install RELEASE_MANIFEST_ROOT="$RUNNER_TEMP/rm"
+          echo "$RUNNER_TEMP/rm/bin" >> "$GITHUB_PATH"
+      # Unquoted on purpose: one argument per release.
+      - if: steps.due.outputs.due != ''
+        env:
+          DUE: ${{ steps.due.outputs.due }}
+        run: sh tools/release/prove-nuget.sh recheck $DUE

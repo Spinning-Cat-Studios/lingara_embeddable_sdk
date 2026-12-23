@@ -11,6 +11,7 @@ use lingara_dialogue_ir::disposition::Stance;
 use lingara_dialogue_ir::procedural::{AtomKind, Beat, GAME_WORDING, PlanFragment, ProceduralDialogue, expand};
 use lingara_dialogue_ir::{Checkpoint, DialogueIr, Edge, IrError};
 
+use super::limit_close::{LIMIT_CLOSE, limit_beat};
 use super::{ProceduralRun, beat_of};
 use crate::dialogue::graph::GraphState;
 
@@ -21,9 +22,9 @@ pub(crate) const GOAL_CLOSE: &str = "goal_close";
 const GOAL: &str = "_goal";
 
 /// The success goal, where the run offers it on every planned beat.
-struct JudgedGoal<'a> {
+pub(super) struct JudgedGoal<'a> {
     describe: &'a str,
-    when: &'a str,
+    pub(super) when: &'a str,
     ending: &'a str,
 }
 
@@ -31,7 +32,7 @@ struct JudgedGoal<'a> {
 /// for it: a success goal with a `when` and no `predicate` (one with a
 /// predicate already ends the run from any beat), an NPC that allows detours,
 /// and no ending that would take `goal_close`'s name.
-fn judged_goal<'a>(doc: &'a ProceduralDialogue, npc: &str) -> Option<JudgedGoal<'a>> {
+pub(super) fn judged_goal<'a>(doc: &'a ProceduralDialogue, npc: &str) -> Option<JudgedGoal<'a>> {
     let success = doc.procedural.termination.success.as_ref()?;
     let goal = doc.procedural.goals.iter().find(|g| g.id == success.goal && g.predicate.is_none())?;
     let when = goal.when.as_deref()?;
@@ -73,13 +74,17 @@ fn standing_close(goal: &JudgedGoal) -> Checkpoint {
     }
 }
 
-fn edge(id: String, to: &str, when: &str) -> Edge {
+pub(super) fn edge(id: String, to: &str, when: &str) -> Edge {
     Edge { id, to: to.into(), predicate: None, when: Some(when.into()) }
 }
 
-/// The beat a checkpoint belongs to: `fragment`'s, or for the standing Close,
-/// which no fragment holds, a Close on the success ending.
+/// The beat a checkpoint belongs to: `fragment`'s, or for a standing Close,
+/// which no fragment holds, a Close on the success ending, or on `on_limit`
+/// for `limit_close` (ADR 23.12.26d).
 pub(super) fn beat_at(doc: &ProceduralDialogue, npc: &str, fragment: &PlanFragment, checkpoint: &str) -> Option<Beat> {
+    if checkpoint == LIMIT_CLOSE {
+        return limit_beat(doc);
+    }
     if checkpoint != GOAL_CLOSE {
         return fragment.beat(beat_of(checkpoint)).cloned();
     }

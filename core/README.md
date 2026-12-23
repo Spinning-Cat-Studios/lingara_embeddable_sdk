@@ -309,7 +309,8 @@ calls.
   flight is dropped, and an answer that lands after the run moved is `kept`
   `stale` and followed by one plan from where it is. A plan never moves a
   streaming turn: an answer that lands mid-turn is applied after `done`. On
-  `goal_close` (below) the core plans nothing.
+  `goal_close` and `limit_close` (below), and on any beat once `beats` has
+  reached `max_beats`, the core plans nothing.
 - **The goal met from anywhere.** A success goal with a `predicate` ends the
   run from any beat once it holds. One with only a `when` is judged: when the
   NPC allows detours (its `disposition` is neither Low-following nor Railroad;
@@ -323,10 +324,23 @@ calls.
   word the `when` as the finished act ("the customer has paid for a book"), or
   use a `predicate`. A spec whose own ending is named `goal_close` gets no goal
   edges (ADR 22.12.26n).
+- **The goodbye at the limit.** When `termination.on_limit` names an ending, a
+  run at its limit is not cut off: it moves to **`limit_close`**, a second Close
+  the core adds, where the character answers, settles what is open and says
+  goodbye. The crossing that reaches `max_beats` lands there over its own edge,
+  instead of on the planned beat it led to. A run still open after turn
+  `max_turns - 1` moves there over `‹checkpoint›_limit`, `via: auto`, an edge in
+  no graph, so the last turn is the goodbye and `max_turns` is still the most
+  turns a run takes. The goal's `when` is offered there first where every planned
+  beat offers it, and leads to `goal_close`; a goodbye, a stall or `max_turns`
+  ends the run on `on_limit`. A run already on a planned Close (not a sketch) or
+  on `goal_close` stays there. With the default `on_limit` (`abandoned`), or an
+  ending named `limit_close`, the run ends at the limit (ADR 23.12.26d).
 - **What it costs.** Each plan is one metered `embed:play` unit whatever the
   answer. A run makes at most **`1 + beats`** plan calls, plus one per
-  restore, and `beats` never passes `termination.max_beats`, so a procedural
-  NPC's planning cost is a formula over its spec. A `400`, `403` or the dark
+  restore, and none once `beats` has reached `termination.max_beats`, so it is
+  never more than `1 + max_beats`, plus one per restore: a procedural NPC's
+  planning cost is a formula over its spec. A `400`, `403` or the dark
   `enable_npc_dialogue_plans` flag's `404` turns planning off for the run
   (`plans_off`), so a dark planner costs one unit a run; a `422`, `429`,
   `5xx` or network error lets the next trigger ask again. Nothing is retried.
@@ -343,24 +357,26 @@ calls.
   ending, angle and exits (`dialogue_ir::procedural::Beat`). Every procedural
   or adaptive `CheckpointReached`, the start reach included, carries `beat`,
   the beat that checkpoint belongs to (`p1_2_again` is `p1_2`'s). `goal_close`
-  is in no plan's `checkpoints` or `beats`; its reach carries a Close beat of
-  that id on the success ending. A kept plan
+  and `limit_close` are in no plan's `checkpoints` or `beats`; the reach of each
+  carries a Close beat of that id, on the success ending and on `on_limit`. A kept plan
   carries no `beats` and a static graph's reach no `beat`, so their JSON is
   unchanged. A game can show the plan and the current beat with no state of
   its own (ADR 21.12.26j).
 - **Termination.** The core ends the run: an ending edge; the success goal's
   predicate; `max_beats` and `max_turns` (on `on_limit`, default
   `abandoned`); and `stall.turns` turns with no crossing or accepted replan.
-  On `goal_close`, `max_beats` does not apply, and `max_turns` and the stall
-  end the run on the success ending.
+  Where `on_limit` names an ending, `max_beats` leads to `limit_close` and ends
+  nothing itself, and so does turn `max_turns - 1`, over `‹checkpoint›_limit`;
+  a stall on `limit_close` ends on `on_limit`. On `goal_close`, `max_beats` does
+  not apply, and `max_turns` and the stall end the run on the success ending.
 - **The trace.** `DialogueEnded.trace` (and, mid-run,
   `dialogue_snapshot().procedural.progress.trace`) is the whole path the
   player took: one entry per beat, with its beat, topic, goal and ending ids,
   the edge that left it, how it was entered, the turns it was entered and
   left at, and which accepted frontier it was entered under. It holds ids and
   counters, never a line of the conversation or a fact value, so it is safe
-  to save or send to your own server. It is bounded by `max_beats + 1`
-  entries, about 10 KB at most, never leaves the device unless you send it,
+  to save or send to your own server. It is bounded by `max_beats + 2`
+  entries (the last can only be `goal_close`), about 10 KB at most, never leaves the device unless you send it,
   and the planner never reads it. A static run's `trace` is `None`.
 - **Saving and restoring.** `dialogue_snapshot().procedural` holds the
   `frontier` and `progress`. Load the same document with them, the graph's
@@ -409,8 +425,8 @@ run and keeps the NPC's model beside the frontier (ADR 18.12.26d).
   `404`) turns planning off as for a procedural run; the model still steps.
 - **`DialogueShifted { agenda, plan }`** fires once per settle point that
   moved the agenda, after any `DialoguePlanned` of that point. `plan` is the
-  first that holds of `off` (planning is off, or the run is on `goal_close`,
-  where nothing is planned), `in_flight`, `carried` (an
+  first that holds of `off` (planning is off, or the run is on `goal_close` or
+  `limit_close` or has reached `max_beats`, where nothing is planned), `in_flight`, `carried` (an
   `exhausted` or `crossed` plan carries it), `spent` (a budget of 0 always says
   so) and `asked`. No score or fact value is in it, or in any body.
 - **Saving and restoring.** An adaptive run's `progress.adaptive` holds the

@@ -492,7 +492,9 @@ jobs:
   #
   # Every job asks probe.sh whether its version exists and publishes only
   # what is absent, so re-running a partial release finishes it. Every job
-  # ends by proving its install lines (D7), published this run or not.
+  # ends by proving its install lines (D7), published this run or not. The one
+  # exception is a pre-release NuGet has accepted but is still validating:
+  # publish-nuget passes with a warning, and nuget-recheck.yml proves it later.
 
   publish-crates:
     needs: [manifest, github-release]
@@ -620,9 +622,11 @@ jobs:
             dotnet nuget push "$RUNNER_TEMP/release/lingara-embed-$id-$TAG.nupkg" --api-key "$NUGET_API_KEY" \
               --source https://api.nuget.org/v3/index.json --skip-duplicate
           done
-      - run: |
-          sh tools/release/prove-install.sh dotnet "$TAG" --deadline 30m
-          sh tools/release/prove-install.sh dotnetserver "$TAG" --deadline 30m
+      # A pre-release NuGet has accepted but is still validating passes with a
+      # warning; nuget-recheck.yml proves its install later (ADR 23.12.26c).
+      - env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: sh tools/release/prove-nuget.sh gate "$TAG" "$RUNNER_TEMP/release" --deadline 30m
 
   publish-rubygems:
     needs: [manifest, github-release]

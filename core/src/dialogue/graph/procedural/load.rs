@@ -13,7 +13,8 @@ use lingara_dialogue_ir::procedural::{Beat, GAME_WORDING, PlanFragment, Procedur
 use serde_json::Value;
 
 use super::adapt::Adapting;
-use super::goal_edge::{beat_at, expand_run};
+use super::goal_edge::{GOAL_CLOSE, beat_at, expand_run};
+use super::limit_close::{LIMIT_CLOSE, add_limit_close};
 use super::plan::Landed;
 use super::{ProceduralRun, Slot, beat_of};
 use crate::dialogue::Dialogue;
@@ -111,7 +112,11 @@ fn restore(doc: Arc<ProceduralDialogue>, npc: String, session: GraphSession, hel
     let frontier: PlanFragment = serde_json::from_str(&text).map_err(|e| invalid(format!("the saved frontier does not read as a fragment: {e}")))?;
     within_spec_restored(&doc, &npc, &frontier, &GAME_WORDING).map_err(|e| invalid(format!("the saved frontier is refused: {e}")))?;
     let Some(checkpoint) = session.checkpoint.clone() else { return Err(invalid("a saved `frontier` restores only with its `checkpoint`")) };
-    let ir = expand_run(&doc, &npc, &frontier).map_err(invalid)?;
+    let mut ir = expand_run(&doc, &npc, &frontier).map_err(invalid)?;
+    if checkpoint == LIMIT_CLOSE {
+        // Added where the spec still has it, else refused below (ADR 23.12.26d §5).
+        add_limit_close(&doc, &npc, &mut ir);
+    }
     if !ir.checkpoints.iter().any(|c| c.id == checkpoint) {
         return Err(invalid(format!("the saved frontier's expansion has no checkpoint `{checkpoint}`")));
     }
@@ -175,15 +180,18 @@ fn first_progress(current: &str, beat: Option<&Beat>) -> ProceduralProgress {
 }
 
 /// D13's restore check: a trace that is this run's path, closed but for its
-/// current beat, within the termination bound.
+/// current beat, within the termination bound. Only `goal_close` can follow a
+/// beat entered at the limit, so only it may stand one entry past the others'
+/// (ADR 23.12.26d §5).
 fn checked(saved: ProceduralProgress, current: &str, max_beats: u16) -> Result<ProceduralProgress, EmbedError> {
     let trace = &saved.trace;
     let refuse = |why: &str| Err(invalid(format!("the saved progress is refused: {why}")));
     if trace.len() != usize::from(saved.beats) + 1 {
         return refuse("its trace does not hold one entry per beat crossed plus the current one");
     }
-    if trace.len() > usize::from(max_beats) + 1 {
-        return refuse("its trace is longer than max_beats + 1");
+    let extra = if current == GOAL_CLOSE { 2 } else { 1 };
+    if trace.len() > usize::from(max_beats) + extra {
+        return refuse(&format!("its trace is longer than max_beats + {extra}"));
     }
     let (last, closed) = trace.split_last().expect("the length was checked");
     if closed.iter().any(|e| e.left_turn.is_none()) || last.left_turn.is_some() || last.id != current {

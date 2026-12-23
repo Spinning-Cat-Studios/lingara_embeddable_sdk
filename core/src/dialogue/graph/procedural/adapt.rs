@@ -165,10 +165,11 @@ impl ProceduralRun {
     }
 
     /// How a shift set by this settle point would be served, judged before (5):
-    /// `off` on `goal_close`, where no plan is asked (ADR 22.12.26n §3).
+    /// `off` on `goal_close` and at the limit, where no plan is asked (ADR
+    /// 22.12.26n §3, 23.12.26d §5).
     pub(super) fn judge_shift(&self, graph: &GraphState) -> Option<Judged> {
         let adapting = self.adaptive.as_ref().filter(|a| a.shifted)?;
-        let off = self.plans_off || self.closing(graph).is_some();
+        let off = self.plans_off || self.past_planning(graph);
         Some(Judged { off, in_flight: !matches!(self.slot, Slot::Idle), spent: adapting.shifts >= adapting.budget() })
     }
 

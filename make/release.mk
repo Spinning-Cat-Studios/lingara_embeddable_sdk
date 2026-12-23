@@ -242,6 +242,7 @@ check-release-tools:
 	bash tools/release/check_package_test.sh
 	bash tools/release/prove_install_test.sh
 	bash tools/release/check_toolchain_pins_test.sh
+	bash tools/release/prove_nuget_test.sh
 
 help-release:
 	@echo ""

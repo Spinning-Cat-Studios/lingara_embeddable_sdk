@@ -158,7 +158,11 @@ Every binding over the core replays every case through its own surface.
   `npc.disposition` and, while its edge is open, `checkpoint.steer`. A plan
   that lands mid-turn is applied after `done`. The spec's `termination` ends
   a run whose planner never gives it road, `dialogue_ended` carrying the
-  `trace`.
+  `trace`. When its `on_limit` names an ending, the crossing that reaches
+  `max_beats` lands on the core's own `limit_close` over its own edge, and a run
+  still open after turn `max_turns - 1` moves there over `‹checkpoint›_limit`
+  (`via: auto`); no plan is asked there, and a goodbye ends the run on
+  `on_limit` (ADR 23.12.26d).
 
   The plan route is scripted as the turn is: a `planDialogue` serve step
   answers `json` (`{status: planned, fragment}` or `{status: kept, reason}`),

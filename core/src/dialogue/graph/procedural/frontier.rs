@@ -66,6 +66,7 @@ impl ProceduralRun {
         self.progress.since_crossing = 0;
         steps.push(planned);
         let mut crossed = graph.auto_run();
+        self.limit_beats(graph, &here, &mut crossed);
         let moved = self.observe(&here, &mut crossed);
         steps.extend(crossed);
         let ending = self.after_crossing(graph, &moved);

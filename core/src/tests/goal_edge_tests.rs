@@ -19,7 +19,7 @@ use crate::tests::{config, unpaused};
 use crate::types::{EmbedEvent, GraphSession, PlanKeptReason, PlanOutcome, ShiftPlan, TracedBeat};
 
 /// `doc` with a success goal only the judge decides.
-fn judged(mut doc: Value) -> Value {
+pub(super) fn judged(mut doc: Value) -> Value {
     doc["procedural"]["goals"][0].as_object_mut().unwrap().remove("predicate");
     doc
 }
@@ -47,31 +47,31 @@ fn run_of(doc: &Value, turns: Vec<Vec<TurnFrame>>) -> Scripted {
     scripted(doc, boy(), vec![planned(first_plan())], turns)
 }
 
-fn onto_close(from: &str) -> Vec<TurnFrame> {
+pub(super) fn onto_close(from: &str) -> Vec<TurnFrame> {
     crossing(&format!("{from}_goal"), GOAL_CLOSE)
 }
 
-fn goodbye() -> Vec<TurnFrame> {
+pub(super) fn goodbye() -> Vec<TurnFrame> {
     crossing("goal_close_end", "sold")
 }
 
 /// Says `n` lines, answering the events of the last.
-fn say(run: &Scripted, n: usize) -> Vec<EmbedEvent> {
+pub(super) fn say(run: &Scripted, n: usize) -> Vec<EmbedEvent> {
     (0..n).fold(Vec::new(), |_, _| run.say())
 }
 
-fn ended(events: &[EmbedEvent]) -> Option<(&str, Option<&str>)> {
+pub(super) fn ended(events: &[EmbedEvent]) -> Option<(&str, Option<&str>)> {
     events.iter().find_map(|e| match e {
         EmbedEvent::DialogueEnded { outcome, edge, .. } => Some((outcome.as_str(), edge.as_deref())),
         _ => None,
     })
 }
 
-fn reasons(run: &Scripted) -> Vec<String> {
+pub(super) fn reasons(run: &Scripted) -> Vec<String> {
     run.plans().iter().map(|b| b["reason"].as_str().unwrap_or_default().to_owned()).collect()
 }
 
-fn trace(run: &Scripted) -> Vec<TracedBeat> {
+pub(super) fn trace(run: &Scripted) -> Vec<TracedBeat> {
     run.procedural().progress.trace
 }
 
@@ -201,9 +201,9 @@ fn the_beat_limit_does_not_undo_the_goal() {
         assert_eq!(trace(&run).len(), usize::from(max_beats) + 1);
         assert_eq!(ended(&say(&run, 1)), Some(("sold", Some("goal_close_end"))));
     }
-    // Any other crossing that reaches the limit still ends on it.
+    // Any other crossing that reaches the limit leads to the goodbye (ADR 23.12.26d).
     let run = run_of(&bounded(20, 2), walk());
-    assert_eq!(ended(&say(&run, 2)), Some(("walked_off", None)));
+    assert_eq!((ended(&say(&run, 2)), run.here().as_str()), (None, "limit_close"));
 }
 
 // 22.12.26n AC6
@@ -226,7 +226,7 @@ fn the_close_ends_on_success() {
     }
 }
 
-fn shift_plans(events: &[EmbedEvent]) -> Vec<ShiftPlan> {
+pub(super) fn shift_plans(events: &[EmbedEvent]) -> Vec<ShiftPlan> {
     events.iter().filter_map(|e| if let EmbedEvent::DialogueShifted { plan, .. } = e { Some(*plan) } else { None }).collect()
 }
 

@@ -4,9 +4,10 @@
 //! checkpoints, and when. `plan` decides when to ask and runs the one call in
 //! flight, `frontier` checks and applies an answer, `termination` ends the run
 //! on its spec's rules, `goal_edge` offers its success goal on every planned
-//! beat, `topic_edge` crosses the exit a judged topic answers, and `load` opens
-//! or restores one. Pure except for the plan task, which follows `turn.rs`'s
-//! shape: one task, its answer applied under the dialogue's lock.
+//! beat, `limit_close` lets a run at its limit say goodbye, `topic_edge` crosses
+//! the exit a judged topic answers, and `load` opens or restores one. Pure
+//! except for the plan task, which follows `turn.rs`'s shape: one task, its
+//! answer applied under the dialogue's lock.
 //!
 //! The runner itself stays in `Dialogue::graph`, as for a static graph, so a
 //! turn, a fact and a snapshot read it unchanged; this holds the rest of the
@@ -16,6 +17,7 @@ mod adapt;
 mod adapt_check;
 mod frontier;
 pub(crate) mod goal_edge;
+mod limit_close;
 pub(crate) mod load;
 pub(crate) mod plan;
 mod termination;
@@ -118,13 +120,15 @@ impl ProceduralRun {
     /// D3's settle point after a turn (`turn`) or an idle change, over the
     /// `steps` of its crossing and auto-run, `before` being the checkpoint it
     /// started on: steps (1)–(5), with an adaptive run's step at (3a) and its
-    /// `DialogueShifted` at (6) (ADR 18.12.26d D3, D7). Answers the plan body
-    /// to send, if any.
+    /// `DialogueShifted` at (6) (ADR 18.12.26d D3, D7). A run at a limit moves
+    /// to its goodbye before (1) or after (3) (ADR 23.12.26d §6). Answers the
+    /// plan body to send, if any.
     pub fn settle(&mut self, graph: &mut GraphState, before: &str, steps: &mut Vec<Step>, turn: Option<Finished<'_>>, window: &Window) -> Option<Value> {
         let finished = turn.is_some();
         if finished {
             self.progress.turns = self.progress.turns.saturating_add(1);
         }
+        self.limit_beats(graph, before, steps);
         let moved = self.observe(before, steps);
         if finished && !moved.crossed {
             self.progress.since_crossing = self.progress.since_crossing.saturating_add(1);
@@ -134,6 +138,7 @@ impl ProceduralRun {
             return None;
         }
         if let Some(turn) = &turn {
+            self.limit_turns(graph, steps);
             self.step_model(graph, steps, turn.topic);
             self.player_topic = turn.topic.map(str::to_owned);
         }
@@ -200,7 +205,7 @@ impl ProceduralRun {
             match step {
                 Step::Reached { checkpoint, edge, via, beat } => {
                     // Every reach, the start's included, names its beat in the
-                    // frontier it belongs to (ADR 21.12.26j §2), or `goal_close`'s.
+                    // frontier it belongs to (ADR 21.12.26j §2), or a standing Close's.
                     *beat = self.beat_here(checkpoint);
                     let Some(edge) = edge else { continue };
                     moved.crossed = true;
@@ -236,12 +241,13 @@ impl ProceduralRun {
     }
 
     /// Appends the entry for a beat the run enters (D13). An append past
-    /// `max_beats + 1` can only follow a broken D6: it is refused, and says so.
+    /// `max_beats + 2` is refused, and says so: `goal_close` can follow a beat
+    /// entered at the limit, and nothing follows it (ADR 23.12.26d §5).
     fn enter(&mut self, beat: &str, via: CrossedVia) -> Option<Step> {
-        let bound = usize::from(self.doc.procedural.termination.max_beats) + 1;
-        debug_assert!(self.progress.trace.len() < bound, "the trace outgrew max_beats + 1: termination is broken");
+        let bound = usize::from(self.doc.procedural.termination.max_beats) + 2;
+        debug_assert!(self.progress.trace.len() < bound, "the trace outgrew max_beats + 2: termination is broken");
         if self.progress.trace.len() >= bound {
-            return Some(log(LogLevel::Error, format!("a trace entry for `{beat}` was refused: the trace already holds max_beats + 1 ({bound})")));
+            return Some(log(LogLevel::Error, format!("a trace entry for `{beat}` was refused: the trace already holds max_beats + 2 ({bound})")));
         }
         let found = self.beat_here(beat);
         self.progress.trace.push(TracedBeat {

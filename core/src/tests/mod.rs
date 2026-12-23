@@ -18,6 +18,7 @@ mod grading_tests;
 mod graph_dialogue_tests;
 mod knowledge_tests;
 mod lifecycle_tests;
+mod limit_close_tests;
 mod machine_tests;
 mod package_shape_tests;
 mod player_topic_tests;
